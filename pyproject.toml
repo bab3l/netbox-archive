@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netbox-archive"
+version = "0.1.0"
+description = "NetBox plugin for archiving deleted objects and journal history"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+  { name = "Local Development" }
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Framework :: Django",
+  "Framework :: Django :: 5.0",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: System :: Networking",
+]
+dependencies = []
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["netbox_archive*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

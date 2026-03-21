@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: netbox
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: netbox
+    volumes:
+      - ./netbox/postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./netbox/redis:/data
+
+  redis-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./netbox/redis-cache:/data
+
+  netbox:
+    image: netboxcommunity/netbox:v4.1.11
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      redis-cache:
+        condition: service_started
+    ports:
+      - "8000:8080"
+    env_file:
+      - ./netbox/netbox.env
+    volumes:
+      - ..:/workspace
+      - ./netbox/config/extra.py:/etc/netbox/config/extra.py
+      - ./netbox/media:/opt/netbox/netbox/media
+      - ./netbox/reports:/opt/netbox/netbox/reports
+      - ./netbox/scripts:/opt/netbox/netbox/scripts
+    command: ["/bin/bash", "/workspace/dev/scripts/start-netbox.sh"]
+
+  netbox-worker:
+    image: netboxcommunity/netbox:v4.1.11
+    profiles:
+      - worker
+    depends_on:
+      netbox:
+        condition: service_started
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      redis-cache:
+        condition: service_started
+    env_file:
+      - ./netbox/netbox.env
+    volumes:
+      - ..:/workspace
+      - ./netbox/config/extra.py:/etc/netbox/config/extra.py
+      - ./netbox/media:/opt/netbox/netbox/media
+      - ./netbox/reports:/opt/netbox/netbox/reports
+      - ./netbox/scripts:/opt/netbox/netbox/scripts
+    command: ["/bin/bash", "/workspace/dev/scripts/start-worker.sh"]

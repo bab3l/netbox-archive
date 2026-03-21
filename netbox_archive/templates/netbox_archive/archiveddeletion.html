@@ -1,0 +1,30 @@
+{% extends 'generic/object.html' %}
+
+{% block content %}
+  <div class="card">
+    <div class="card-header">
+      <strong>Archived deletion</strong>
+    </div>
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Deleted</dt>
+        <dd class="col-sm-9">{{ object.deleted_at }}</dd>
+        <dt class="col-sm-3">Type</dt>
+        <dd class="col-sm-9">{{ object.object_type }}</dd>
+        <dt class="col-sm-3">Object</dt>
+        <dd class="col-sm-9">{{ object.object_repr }}</dd>
+        <dt class="col-sm-3">Username</dt>
+        <dd class="col-sm-9">{{ object.username|default:'-' }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card mt-3">
+    <div class="card-header">
+      <strong>Archive payload</strong>
+    </div>
+    <div class="card-body">
+      <pre class="mb-0">{{ object.data }}</pre>
+    </div>
+  </div>
+{% endblock %}

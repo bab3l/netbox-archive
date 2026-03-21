@@ -1,0 +1,48 @@
+# Python environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.py,cover
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+
+# Packaging and build outputs
+*.egg
+*.egg-info/
+build/
+dist/
+pip-wheel-metadata/
+
+# Coverage outputs
+.coverage
+.coverage.*
+htmlcov/
+
+# Local environment files
+.env
+.env.*
+.python-version
+
+# Local development runtime data
+dev/netbox/netbox.env
+dev/netbox/media/
+dev/netbox/reports/
+dev/netbox/scripts/
+dev/netbox/postgres/
+dev/netbox/redis/
+dev/netbox/redis-cache/
+
+# Local development logs and overrides
+dev/*.log
+dev/docker-compose.override.yml
