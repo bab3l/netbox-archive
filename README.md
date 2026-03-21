@@ -54,6 +54,58 @@ UI note:
 - `netbox_archive/` contains the plugin package.
 - `dev/` contains the local Docker development scaffold.
 
+## Development tooling
+
+Local development tooling is managed through the repository virtual environment
+and `requirements-dev.txt`.
+
+Install the development tools:
+
+```text
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+```
+
+Install the Git hooks:
+
+```text
+.venv\Scripts\python -m pre_commit install
+```
+
+Run the full hook suite on demand:
+
+```text
+.venv\Scripts\python -m pre_commit run --all-files
+```
+
+Convenience helpers are available from either `make` or PowerShell:
+
+```text
+make dev-install
+make hooks-run
+make lint
+make format
+make security
+make audit
+```
+
+```powershell
+.\dev\scripts\dev.ps1 dev-install
+.\dev\scripts\dev.ps1 hooks-run
+.\dev\scripts\dev.ps1 lint
+.\dev\scripts\dev.ps1 format
+.\dev\scripts\dev.ps1 security
+.\dev\scripts\dev.ps1 audit
+```
+
+The default pre-commit setup includes:
+
+- file hygiene checks for YAML, TOML, merge markers, line endings, and private keys
+- `ruff` for Python linting
+- `ruff format --check` for formatting enforcement
+- `bandit` for Python security scanning
+- `pip-audit` as a manual-stage dependency audit
+
 ## Current status
 
 This repository currently contains a working first pass of the delete archive flow:

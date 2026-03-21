@@ -1,6 +1,23 @@
-from virtualization.models import Cluster, ClusterGroup, ClusterType, VMInterface, VirtualDisk, VirtualMachine
+from virtualization.models import (
+    Cluster,
+    ClusterGroup,
+    ClusterType,
+    VMInterface,
+    VirtualDisk,
+    VirtualMachine,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, cluster_dependency, cluster_group_dependency, cluster_type_dependency, combine_dependencies, dependent_factory, indexed_text, named_slug_factory, virtual_machine_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    cluster_dependency,
+    cluster_group_dependency,
+    cluster_type_dependency,
+    combine_dependencies,
+    dependent_factory,
+    indexed_text,
+    named_slug_factory,
+    virtual_machine_dependency,
+)
 
 
 VIRTUALIZATION_DELETE_TARGETS = (

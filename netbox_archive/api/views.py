@@ -4,9 +4,7 @@ from netbox_archive.models import ArchivedDeletion
 
 from .serializers import ArchivedDeletionSerializer
 
-__all__ = (
-    "ArchivedDeletionViewSet",
-)
+__all__ = ("ArchivedDeletionViewSet",)
 
 
 class ArchivedDeletionViewSet(NetBoxReadOnlyModelViewSet):

@@ -4,9 +4,7 @@ from netbox.api.serializers import NetBoxModelSerializer
 
 from netbox_archive.models import ArchivedDeletion
 
-__all__ = (
-    "ArchivedDeletionSerializer",
-)
+__all__ = ("ArchivedDeletionSerializer",)
 
 
 class ArchivedDeletionSerializer(NetBoxModelSerializer):

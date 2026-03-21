@@ -4,9 +4,33 @@ from django.core.files.base import ContentFile
 
 from core.models import ObjectType
 from dcim.models import Site
-from extras.models import ConfigContext, ConfigTemplate, CustomField, CustomFieldChoiceSet, CustomLink, EventRule, ExportTemplate, ImageAttachment, JournalEntry, NotificationGroup, SavedFilter, Script, ScriptModule, Tag, Webhook
+from extras.models import (
+    ConfigContext,
+    ConfigTemplate,
+    CustomField,
+    CustomFieldChoiceSet,
+    CustomLink,
+    EventRule,
+    ExportTemplate,
+    ImageAttachment,
+    JournalEntry,
+    NotificationGroup,
+    SavedFilter,
+    Script,
+    ScriptModule,
+    Tag,
+    Webhook,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, ONE_PIXEL_PNG, create_factory, indexed_text, named_factory, named_slug_factory, user_factory
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    ONE_PIXEL_PNG,
+    create_factory,
+    indexed_text,
+    named_factory,
+    named_slug_factory,
+    user_factory,
+)
 
 
 def custom_field_factory() -> Callable[[int], object]:

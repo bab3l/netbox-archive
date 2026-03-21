@@ -6,7 +6,11 @@ from core.choices import JobStatusChoices
 from django.utils import timezone
 from netbox.jobs import JobRunner
 
-from .retention import get_retention_cleanup_job_interval_minutes, get_retention_days, prune_archived_deletions
+from .retention import (
+    get_retention_cleanup_job_interval_minutes,
+    get_retention_days,
+    prune_archived_deletions,
+)
 
 
 class ArchiveRetentionCleanupJob(JobRunner):
@@ -22,9 +26,11 @@ def schedule_retention_cleanup_job():
     if interval_minutes is None or get_retention_days() is None:
         return None
 
-    existing_job = ArchiveRetentionCleanupJob.get_jobs().filter(
-        status__in=JobStatusChoices.ENQUEUED_STATE_CHOICES
-    ).first()
+    existing_job = (
+        ArchiveRetentionCleanupJob.get_jobs()
+        .filter(status__in=JobStatusChoices.ENQUEUED_STATE_CHOICES)
+        .first()
+    )
     if existing_job:
         if existing_job.interval == interval_minutes:
             return existing_job

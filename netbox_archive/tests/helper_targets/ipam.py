@@ -1,6 +1,38 @@
-from ipam.models import ASN, ASNRange, Aggregate, FHRPGroup, FHRPGroupAssignment, IPAddress, IPRange, Prefix, RIR, Role, RouteTarget, Service, ServiceTemplate, VLAN, VLANGroup, VRF
+from ipam.models import (
+    ASN,
+    ASNRange,
+    Aggregate,
+    FHRPGroup,
+    FHRPGroupAssignment,
+    IPAddress,
+    IPRange,
+    Prefix,
+    RIR,
+    Role,
+    RouteTarget,
+    Service,
+    ServiceTemplate,
+    VLAN,
+    VLANGroup,
+    VRF,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, IPNetwork, combine_dependencies, create_factory, dependent_factory, fhrp_group_dependency, indexed_slug, indexed_text, interface_dependency, named_factory, named_slug_factory, rir_dependency, virtual_machine_dependency, vlan_group_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    IPNetwork,
+    combine_dependencies,
+    create_factory,
+    dependent_factory,
+    fhrp_group_dependency,
+    indexed_slug,
+    indexed_text,
+    interface_dependency,
+    named_factory,
+    named_slug_factory,
+    rir_dependency,
+    virtual_machine_dependency,
+    vlan_group_dependency,
+)
 
 
 IPAM_DELETE_TARGETS = (

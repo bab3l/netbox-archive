@@ -1,0 +1,55 @@
+default_install_hook_types:
+  - pre-commit
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+      - id: trailing-whitespace
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --no-cache
+        language: python
+        additional_dependencies:
+          - ruff==0.15.7
+        types_or:
+          - python
+          - pyi
+
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format --check --no-cache
+        language: python
+        additional_dependencies:
+          - ruff==0.15.7
+        types_or:
+          - python
+          - pyi
+
+      - id: bandit
+        name: bandit
+        entry: bandit -c pyproject.toml -r netbox_archive -x netbox_archive/tests,netbox_archive/migrations,dev,.venv
+        language: python
+        additional_dependencies:
+          - bandit[toml]==1.9.4
+        pass_filenames: false
+
+      - id: pip-audit
+        name: pip-audit
+        entry: pip-audit
+        language: python
+        additional_dependencies:
+          - pip-audit==2.10.0
+        pass_filenames: false
+        stages:
+          - manual

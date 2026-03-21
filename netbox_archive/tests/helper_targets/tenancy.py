@@ -1,6 +1,20 @@
-from tenancy.models import Contact, ContactAssignment, ContactGroup, ContactRole, Tenant, TenantGroup
+from tenancy.models import (
+    Contact,
+    ContactAssignment,
+    ContactGroup,
+    ContactRole,
+    Tenant,
+    TenantGroup,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, combine_dependencies, dependent_factory, named_factory, named_slug_factory, site_object_target_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    combine_dependencies,
+    dependent_factory,
+    named_factory,
+    named_slug_factory,
+    site_object_target_dependency,
+)
 
 
 TENANCY_DELETE_TARGETS = (

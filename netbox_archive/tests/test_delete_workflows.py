@@ -3,7 +3,14 @@ from __future__ import annotations
 from django.urls import reverse
 from rest_framework import status
 
-from circuits.models import Circuit, CircuitGroup, CircuitGroupAssignment, CircuitTermination, CircuitType, Provider
+from circuits.models import (
+    Circuit,
+    CircuitGroup,
+    CircuitGroupAssignment,
+    CircuitTermination,
+    CircuitType,
+    Provider,
+)
 from dcim.models import ConsolePortTemplate, DeviceType, Manufacturer, Site
 from extras.models import JournalEntry
 from netbox_archive.models import ArchivedDeletion
@@ -52,7 +59,9 @@ class DeleteArchivePersistenceTest(APITestCase):
 
     def test_bulk_delete_archives_all_deleted_sites_and_cascaded_journal_entries(self):
         sites = [
-            Site.objects.create(name=f"Bulk Compliance Site {index}", slug=f"bulk-compliance-site-{index}")
+            Site.objects.create(
+                name=f"Bulk Compliance Site {index}", slug=f"bulk-compliance-site-{index}"
+            )
             for index in range(1, 4)
         ]
         journal_entries = [
@@ -131,7 +140,9 @@ class DeleteArchivePersistenceTest(APITestCase):
 
     def test_bulk_delete_archives_all_deleted_tenants_and_cascaded_journal_entries(self):
         tenants = [
-            Tenant.objects.create(name=f"Bulk Compliance Tenant {index}", slug=f"bulk-compliance-tenant-{index}")
+            Tenant.objects.create(
+                name=f"Bulk Compliance Tenant {index}", slug=f"bulk-compliance-tenant-{index}"
+            )
             for index in range(1, 4)
         ]
         journal_entries = [
@@ -205,7 +216,9 @@ class DeleteArchivePersistenceTest(APITestCase):
         self.assertEqual(template_archive.data["name"], template.name)
         self.assertEqual(len(template_archive.journal_entries), 1)
         self.assertEqual(template_archive.journal_entries[0]["id"], journal_entry.pk)
-        self.assertEqual(template_archive.journal_entries[0]["comments"], "Unsupported template journal")
+        self.assertEqual(
+            template_archive.journal_entries[0]["comments"], "Unsupported template journal"
+        )
 
         self.assertFalse(
             ArchivedDeletion.objects.filter(
@@ -220,7 +233,9 @@ class DeleteArchivePersistenceTest(APITestCase):
         self.assertEqual(journal_entry.assigned_object_id, template.pk)
         self.assertIsNone(journal_entry.assigned_object)
 
-    def test_delete_non_journaling_circuits_rows_archive_parent_objects_but_not_attached_journals(self):
+    def test_delete_non_journaling_circuits_rows_archive_parent_objects_but_not_attached_journals(
+        self,
+    ):
         cases = [
             (
                 "circuittermination",
@@ -346,11 +361,15 @@ class RepresentativeDomainDeleteCoverageTest(APITestCase):
                 if "name" in archived_object.data:
                     self.assertEqual(archived_object.data["name"], instance.name)
                     if target.expects_prechange_snapshot:
-                        self.assertEqual(archived_object.snapshots["prechange"]["name"], instance.name)
+                        self.assertEqual(
+                            archived_object.snapshots["prechange"]["name"], instance.name
+                        )
                 elif "ssid" in archived_object.data:
                     self.assertEqual(archived_object.data["ssid"], instance.ssid)
                     if target.expects_prechange_snapshot:
-                        self.assertEqual(archived_object.snapshots["prechange"]["ssid"], instance.ssid)
+                        self.assertEqual(
+                            archived_object.snapshots["prechange"]["ssid"], instance.ssid
+                        )
 
                 if journal_entry is not None:
                     self.assertEqual(len(archived_object.journal_entries), 1)

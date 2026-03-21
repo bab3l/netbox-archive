@@ -34,7 +34,9 @@ def process_events(events: list[dict]) -> None:
 
             content_type = _coerce_content_type(object_type)
             if content_type is None:
-                logger.warning("Skipping delete event with unsupported object_type payload: %s", object_type)
+                logger.warning(
+                    "Skipping delete event with unsupported object_type payload: %s", object_type
+                )
                 continue
 
             if ArchivedDeletion.objects.filter(

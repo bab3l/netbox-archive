@@ -1,7 +1,31 @@
 from dcim.models import Site
-from vpn.models import IKEPolicy, IKEProposal, IPSecPolicy, IPSecProfile, IPSecProposal, L2VPN, L2VPNTermination, Tunnel, TunnelGroup, TunnelTermination
+from vpn.models import (
+    IKEPolicy,
+    IKEProposal,
+    IPSecPolicy,
+    IPSecProfile,
+    IPSecProposal,
+    L2VPN,
+    L2VPNTermination,
+    TunnelGroup,
+    TunnelTermination,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, combine_dependencies, create_factory, dependent_factory, ike_policy_dependency, indexed_text, ipsec_policy_dependency, l2vpn_dependency, named_factory, named_slug_factory, outside_ip_dependency, site_termination_dependency, tunnel_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    combine_dependencies,
+    create_factory,
+    dependent_factory,
+    ike_policy_dependency,
+    indexed_text,
+    ipsec_policy_dependency,
+    l2vpn_dependency,
+    named_factory,
+    named_slug_factory,
+    outside_ip_dependency,
+    site_termination_dependency,
+    tunnel_dependency,
+)
 
 
 VPN_DELETE_TARGETS = (

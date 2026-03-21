@@ -3,7 +3,19 @@ from typing import Callable
 from dcim.models import Device, Interface
 from wireless.models import WirelessLAN, WirelessLANGroup, WirelessLink
 
-from netbox_archive.tests.helpers import DeleteTarget, combine_dependencies, create_factory, dependent_factory, device_dependency, device_role_dependency, device_type_dependency, indexed_slug, indexed_text, named_slug_factory, site_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    combine_dependencies,
+    create_factory,
+    dependent_factory,
+    device_dependency,
+    device_role_dependency,
+    device_type_dependency,
+    indexed_slug,
+    indexed_text,
+    named_slug_factory,
+    site_dependency,
+)
 
 
 def wireless_link_factory() -> Callable[[int], object]:

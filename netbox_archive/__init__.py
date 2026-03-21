@@ -34,7 +34,9 @@ class NetBoxArchiveConfig(PluginConfig):
         if handler not in events_pipeline:
             pipeline = list(events_pipeline)
             pipeline.append(handler)
-            settings.EVENTS_PIPELINE = tuple(pipeline) if isinstance(events_pipeline, tuple) else pipeline
+            settings.EVENTS_PIPELINE = (
+                tuple(pipeline) if isinstance(events_pipeline, tuple) else pipeline
+            )
 
         import netbox_archive.signals  # noqa: F401
 

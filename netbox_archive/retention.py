@@ -28,10 +28,14 @@ def prune_archived_deletions(
     now: datetime | None = None,
     dry_run: bool = False,
 ) -> RetentionCleanupResult:
-    retention_days = get_retention_days() if retention_days is None else normalize_nonnegative_int(
-        retention_days,
-        setting_name="retention_days",
-        log_invalid=False,
+    retention_days = (
+        get_retention_days()
+        if retention_days is None
+        else normalize_nonnegative_int(
+            retention_days,
+            setting_name="retention_days",
+            log_invalid=False,
+        )
     )
     if retention_days is None:
         return RetentionCleanupResult(
@@ -67,7 +71,9 @@ def prune_archived_deletions(
 
 def get_retention_days() -> int | None:
     plugin_config = getattr(settings, "PLUGINS_CONFIG", {}).get("netbox_archive", {})
-    return normalize_nonnegative_int(plugin_config.get("retention_days"), setting_name="retention_days")
+    return normalize_nonnegative_int(
+        plugin_config.get("retention_days"), setting_name="retention_days"
+    )
 
 
 def get_retention_cleanup_job_interval_minutes() -> int | None:

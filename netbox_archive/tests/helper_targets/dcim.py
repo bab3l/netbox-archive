@@ -1,8 +1,66 @@
 from typing import Callable
 
-from dcim.models import Cable, CableTermination, ConsolePort, ConsolePortTemplate, ConsoleServerPort, ConsoleServerPortTemplate, Device, DeviceBay, DeviceBayTemplate, DeviceRole, DeviceType, FrontPort, FrontPortTemplate, Interface, InterfaceTemplate, InventoryItem, InventoryItemRole, InventoryItemTemplate, Location, Manufacturer, Module, ModuleBay, ModuleBayTemplate, ModuleType, Platform, PowerFeed, PowerOutlet, PowerOutletTemplate, PowerPanel, PowerPort, PowerPortTemplate, Rack, RackReservation, RackRole, RackType, RearPort, RearPortTemplate, Region, Site, SiteGroup, VirtualChassis, VirtualDeviceContext
+from dcim.models import (
+    Cable,
+    CableTermination,
+    ConsolePort,
+    ConsolePortTemplate,
+    ConsoleServerPort,
+    ConsoleServerPortTemplate,
+    Device,
+    DeviceBay,
+    DeviceBayTemplate,
+    DeviceRole,
+    DeviceType,
+    FrontPort,
+    FrontPortTemplate,
+    Interface,
+    InterfaceTemplate,
+    InventoryItem,
+    InventoryItemRole,
+    InventoryItemTemplate,
+    Location,
+    Manufacturer,
+    Module,
+    ModuleBay,
+    ModuleBayTemplate,
+    ModuleType,
+    Platform,
+    PowerFeed,
+    PowerOutlet,
+    PowerOutletTemplate,
+    PowerPanel,
+    PowerPort,
+    PowerPortTemplate,
+    Rack,
+    RackReservation,
+    RackRole,
+    RackType,
+    RearPort,
+    RearPortTemplate,
+    Region,
+    Site,
+    SiteGroup,
+    VirtualChassis,
+    VirtualDeviceContext,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, combine_dependencies, dependent_factory, device_dependency, device_role_dependency, device_type_dependency, indexed_slug, indexed_text, manufacturer_dependency, named_slug_factory, rack_role_dependency, rear_port_dependency, site_dependency, slugged_factory, user_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    combine_dependencies,
+    dependent_factory,
+    device_dependency,
+    device_role_dependency,
+    device_type_dependency,
+    indexed_slug,
+    indexed_text,
+    manufacturer_dependency,
+    named_slug_factory,
+    rack_role_dependency,
+    site_dependency,
+    slugged_factory,
+    user_dependency,
+)
 
 
 def front_port_factory() -> Callable[[int], object]:

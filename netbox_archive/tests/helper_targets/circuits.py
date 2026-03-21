@@ -1,6 +1,27 @@
-from circuits.models import Circuit, CircuitGroup, CircuitGroupAssignment, CircuitTermination, CircuitType, Provider, ProviderAccount, ProviderNetwork
+from circuits.models import (
+    Circuit,
+    CircuitGroup,
+    CircuitGroupAssignment,
+    CircuitTermination,
+    CircuitType,
+    Provider,
+    ProviderAccount,
+    ProviderNetwork,
+)
 
-from netbox_archive.tests.helpers import DeleteTarget, circuit_dependency, circuit_group_dependency, circuit_type_dependency, combine_dependencies, dependent_factory, indexed_slug, indexed_text, named_slug_factory, provider_dependency, site_dependency
+from netbox_archive.tests.helpers import (
+    DeleteTarget,
+    circuit_dependency,
+    circuit_group_dependency,
+    circuit_type_dependency,
+    combine_dependencies,
+    dependent_factory,
+    indexed_slug,
+    indexed_text,
+    named_slug_factory,
+    provider_dependency,
+    site_dependency,
+)
 
 
 CIRCUITS_DELETE_TARGETS = (

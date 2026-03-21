@@ -7,10 +7,18 @@ from typing import Any, Callable
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from netaddr import IPNetwork
 
 from circuits.models import Circuit, CircuitGroup, CircuitType, Provider
-from dcim.models import Device, DeviceRole, DeviceType, Interface, Manufacturer, RackRole, RearPort, Site
+from dcim.models import (
+    Device,
+    DeviceRole,
+    DeviceType,
+    Interface,
+    Manufacturer,
+    RackRole,
+    RearPort,
+    Site,
+)
 from extras.models import JournalEntry
 from ipam.models import FHRPGroup, IPAddress, RIR, VLANGroup
 from virtualization.models import Cluster, ClusterGroup, ClusterType, VirtualMachine
@@ -18,7 +26,9 @@ from vpn.models import IKEPolicy, IPSecPolicy, L2VPN, Tunnel, TunnelGroup
 
 
 User = get_user_model()
-ONE_PIXEL_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD9kAAAAASUVORK5CYII=")
+ONE_PIXEL_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD9kAAAAASUVORK5CYII="
+)
 
 
 @dataclass(frozen=True)
@@ -75,15 +85,23 @@ def slugged_factory(
     return dependent_factory(
         model_class,
         dependencies=dependencies,
-        **{label_field: indexed_text(label_prefix), "slug": indexed_slug(slug_prefix), **extra_fields},
+        **{
+            label_field: indexed_text(label_prefix),
+            "slug": indexed_slug(slug_prefix),
+            **extra_fields,
+        },
     )
 
 
-def named_factory(model, *, prefix: str, field_name: str = "name", **extra_fields: Any) -> Callable[[int], object]:
+def named_factory(
+    model, *, prefix: str, field_name: str = "name", **extra_fields: Any
+) -> Callable[[int], object]:
     return create_factory(model, **{field_name: indexed_text(prefix), **extra_fields})
 
 
-def named_slug_factory(model, *, name_prefix: str, slug_prefix: str, **extra_fields: Any) -> Callable[[int], object]:
+def named_slug_factory(
+    model, *, name_prefix: str, slug_prefix: str, **extra_fields: Any
+) -> Callable[[int], object]:
     return slugged_factory(
         model,
         label_prefix=name_prefix,
@@ -96,7 +114,9 @@ def user_factory(*, username_prefix: str = "coverage-user") -> Callable[[int], o
     return create_factory(User, username=indexed_slug(username_prefix))
 
 
-def site_dependency(*, name_prefix: str = "Coverage Parent Site", slug_prefix: str = "coverage-parent-site"):
+def site_dependency(
+    *, name_prefix: str = "Coverage Parent Site", slug_prefix: str = "coverage-parent-site"
+):
     return {"site": named_slug_factory(Site, name_prefix=name_prefix, slug_prefix=slug_prefix)}
 
 
@@ -105,11 +125,19 @@ def manufacturer_dependency(
     name_prefix: str = "Coverage Manufacturer",
     slug_prefix: str = "coverage-manufacturer",
 ):
-    return {"manufacturer": named_slug_factory(Manufacturer, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "manufacturer": named_slug_factory(
+            Manufacturer, name_prefix=name_prefix, slug_prefix=slug_prefix
+        )
+    }
 
 
-def provider_dependency(*, name_prefix: str = "Coverage Provider", slug_prefix: str = "coverage-provider"):
-    return {"provider": named_slug_factory(Provider, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+def provider_dependency(
+    *, name_prefix: str = "Coverage Provider", slug_prefix: str = "coverage-provider"
+):
+    return {
+        "provider": named_slug_factory(Provider, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def rir_dependency(*, name_prefix: str = "Coverage RIR", slug_prefix: str = "coverage-rir"):
@@ -127,7 +155,9 @@ def combine_dependencies(*dependency_maps: dict[str, Callable[[int], object]]):
     return combined
 
 
-def rack_role_dependency(*, name_prefix: str = "Coverage Rack Role", slug_prefix: str = "coverage-rack-role"):
+def rack_role_dependency(
+    *, name_prefix: str = "Coverage Rack Role", slug_prefix: str = "coverage-rack-role"
+):
     return {
         "role": named_slug_factory(
             RackRole,
@@ -179,7 +209,9 @@ def vlan_group_dependency(
     name_prefix: str = "Coverage VLAN Group",
     slug_prefix: str = "coverage-vlan-group",
 ):
-    return {"group": named_slug_factory(VLANGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "group": named_slug_factory(VLANGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def interface_dependency():
@@ -209,7 +241,9 @@ def cluster_type_dependency(
     name_prefix: str = "Coverage Cluster Type",
     slug_prefix: str = "coverage-cluster-type",
 ):
-    return {"type": named_slug_factory(ClusterType, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "type": named_slug_factory(ClusterType, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def cluster_group_dependency(
@@ -217,7 +251,9 @@ def cluster_group_dependency(
     name_prefix: str = "Coverage Cluster Group",
     slug_prefix: str = "coverage-cluster-group",
 ):
-    return {"group": named_slug_factory(ClusterGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "group": named_slug_factory(ClusterGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def cluster_dependency():
@@ -248,7 +284,9 @@ def tunnel_group_dependency(
     name_prefix: str = "Coverage Tunnel Group",
     slug_prefix: str = "coverage-tunnel-group",
 ):
-    return {"group": named_slug_factory(TunnelGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "group": named_slug_factory(TunnelGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def ike_policy_dependency(*, prefix: str = "Coverage IKE Policy"):
@@ -287,11 +325,17 @@ def site_termination_dependency(
     name_prefix: str = "Coverage Termination Site",
     slug_prefix: str = "coverage-termination-site",
 ):
-    return {"termination": named_slug_factory(Site, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "termination": named_slug_factory(Site, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def outside_ip_dependency(*, network_prefix: str = "198.51.100"):
-    return {"outside_ip": create_factory(IPAddress, address=lambda index: f"{network_prefix}.{index}/32")}
+    return {
+        "outside_ip": create_factory(
+            IPAddress, address=lambda index: f"{network_prefix}.{index}/32"
+        )
+    }
 
 
 def circuit_type_dependency(
@@ -299,7 +343,9 @@ def circuit_type_dependency(
     name_prefix: str = "Coverage Circuit Type",
     slug_prefix: str = "coverage-circuit-type",
 ):
-    return {"type": named_slug_factory(CircuitType, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "type": named_slug_factory(CircuitType, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def circuit_group_dependency(
@@ -307,7 +353,9 @@ def circuit_group_dependency(
     name_prefix: str = "Coverage Circuit Group",
     slug_prefix: str = "coverage-circuit-group",
 ):
-    return {"group": named_slug_factory(CircuitGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)}
+    return {
+        "group": named_slug_factory(CircuitGroup, name_prefix=name_prefix, slug_prefix=slug_prefix)
+    }
 
 
 def circuit_dependency():
@@ -347,11 +395,13 @@ def site_object_target_dependency(
 ):
     return {
         "object_type": lambda index: ContentType.objects.get_for_model(Site),
-        "object_id": lambda index: named_slug_factory(
-            Site,
-            name_prefix=name_prefix,
-            slug_prefix=slug_prefix,
-        )(index).pk,
+        "object_id": lambda index: (
+            named_slug_factory(
+                Site,
+                name_prefix=name_prefix,
+                slug_prefix=slug_prefix,
+            )(index).pk
+        ),
     }
 
 
@@ -375,15 +425,15 @@ def create_journal_entry(*, instance, user, comments: str) -> JournalEntry:
     )
 
 
-from netbox_archive.tests.helper_targets.circuits import CIRCUITS_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.core import CORE_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.dcim import DCIM_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.extras import EXTRAS_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.ipam import IPAM_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.tenancy import TENANCY_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.virtualization import VIRTUALIZATION_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.vpn import VPN_DELETE_TARGETS
-from netbox_archive.tests.helper_targets.wireless import WIRELESS_DELETE_TARGETS
+from netbox_archive.tests.helper_targets.circuits import CIRCUITS_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.core import CORE_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.dcim import DCIM_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.extras import EXTRAS_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.ipam import IPAM_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.tenancy import TENANCY_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.virtualization import VIRTUALIZATION_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.vpn import VPN_DELETE_TARGETS  # noqa: E402
+from netbox_archive.tests.helper_targets.wireless import WIRELESS_DELETE_TARGETS  # noqa: E402
 
 
 DOMAIN_DELETE_TARGETS: dict[str, tuple[DeleteTarget, ...]] = {
@@ -400,7 +450,5 @@ DOMAIN_DELETE_TARGETS: dict[str, tuple[DeleteTarget, ...]] = {
 
 
 REPRESENTATIVE_DELETE_TARGETS: tuple[DeleteTarget, ...] = tuple(
-    target
-    for domain_targets in DOMAIN_DELETE_TARGETS.values()
-    for target in domain_targets
+    target for domain_targets in DOMAIN_DELETE_TARGETS.values() for target in domain_targets
 )

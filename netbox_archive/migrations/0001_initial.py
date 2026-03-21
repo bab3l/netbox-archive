@@ -8,41 +8,63 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('contenttypes', '0002_remove_content_type_name'),
-        ('extras', '0121_customfield_related_object_filter'),
+        ("contenttypes", "0002_remove_content_type_name"),
+        ("extras", "0121_customfield_related_object_filter"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='ArchivedDeletion',
+            name="ArchivedDeletion",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False)),
-                ('created', models.DateTimeField(auto_now_add=True, null=True)),
-                ('last_updated', models.DateTimeField(auto_now=True, null=True)),
-                ('custom_field_data', models.JSONField(blank=True, default=dict, encoder=utilities.json.CustomFieldJSONEncoder)),
-                ('deleted_at', models.DateTimeField(db_index=True, default=django.utils.timezone.now)),
-                ('object_id', models.CharField(db_index=True, max_length=64)),
-                ('object_repr', models.CharField(max_length=200)),
-                ('request_id', models.UUIDField(blank=True, db_index=True, null=True)),
-                ('username', models.CharField(blank=True, max_length=150)),
-                ('user_id', models.PositiveBigIntegerField(blank=True, null=True)),
-                ('changelog_message', models.CharField(blank=True, max_length=200)),
-                ('source', models.CharField(default='event_pipeline', max_length=30)),
-                ('data', models.JSONField(blank=True, default=dict)),
-                ('snapshots', models.JSONField(blank=True, default=dict)),
-                ('journal_entries', models.JSONField(blank=True, default=list)),
-                ('object_type', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='netbox_archive_deleted_objects', to='contenttypes.contenttype')),
-                ('tags', taggit.managers.TaggableManager(through='extras.TaggedItem', to='extras.Tag')),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False)),
+                ("created", models.DateTimeField(auto_now_add=True, null=True)),
+                ("last_updated", models.DateTimeField(auto_now=True, null=True)),
+                (
+                    "custom_field_data",
+                    models.JSONField(
+                        blank=True, default=dict, encoder=utilities.json.CustomFieldJSONEncoder
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(db_index=True, default=django.utils.timezone.now),
+                ),
+                ("object_id", models.CharField(db_index=True, max_length=64)),
+                ("object_repr", models.CharField(max_length=200)),
+                ("request_id", models.UUIDField(blank=True, db_index=True, null=True)),
+                ("username", models.CharField(blank=True, max_length=150)),
+                ("user_id", models.PositiveBigIntegerField(blank=True, null=True)),
+                ("changelog_message", models.CharField(blank=True, max_length=200)),
+                ("source", models.CharField(default="event_pipeline", max_length=30)),
+                ("data", models.JSONField(blank=True, default=dict)),
+                ("snapshots", models.JSONField(blank=True, default=dict)),
+                ("journal_entries", models.JSONField(blank=True, default=list)),
+                (
+                    "object_type",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="netbox_archive_deleted_objects",
+                        to="contenttypes.contenttype",
+                    ),
+                ),
+                (
+                    "tags",
+                    taggit.managers.TaggableManager(through="extras.TaggedItem", to="extras.Tag"),
+                ),
             ],
             options={
-                'verbose_name': 'archived deletion',
-                'verbose_name_plural': 'archived deletions',
-                'ordering': ('-deleted_at', '-pk'),
-                'indexes': [models.Index(fields=['object_type', 'object_id'], name='netbox_arch_object__0cba56_idx'), models.Index(fields=['deleted_at'], name='netbox_arch_deleted_4252f6_idx')],
+                "verbose_name": "archived deletion",
+                "verbose_name_plural": "archived deletions",
+                "ordering": ("-deleted_at", "-pk"),
+                "indexes": [
+                    models.Index(
+                        fields=["object_type", "object_id"], name="netbox_arch_object__0cba56_idx"
+                    ),
+                    models.Index(fields=["deleted_at"], name="netbox_arch_deleted_4252f6_idx"),
+                ],
             },
         ),
     ]
