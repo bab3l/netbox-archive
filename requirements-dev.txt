@@ -1,4 +1,8 @@
 bandit[toml]==1.9.4
+detect-secrets==1.5.0
+djlint==1.36.4
+mypy==1.19.1
 pip-audit==2.10.0
 pre-commit==4.5.1
 ruff==0.15.7
+semgrep==1.156.0

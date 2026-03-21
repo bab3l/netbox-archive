@@ -84,7 +84,11 @@ Convenience helpers are available from either `make` or PowerShell:
 make dev-install
 make hooks-run
 make lint
+make types
 make format
+make templates
+make secrets
+make semgrep
 make security
 make audit
 ```
@@ -93,7 +97,11 @@ make audit
 .\dev\scripts\dev.ps1 dev-install
 .\dev\scripts\dev.ps1 hooks-run
 .\dev\scripts\dev.ps1 lint
+.\dev\scripts\dev.ps1 types
 .\dev\scripts\dev.ps1 format
+.\dev\scripts\dev.ps1 templates
+.\dev\scripts\dev.ps1 secrets
+.\dev\scripts\dev.ps1 semgrep
 .\dev\scripts\dev.ps1 security
 .\dev\scripts\dev.ps1 audit
 ```
@@ -101,9 +109,13 @@ make audit
 The default pre-commit setup includes:
 
 - file hygiene checks for YAML, TOML, merge markers, line endings, and private keys
+- `detect-secrets` for tracked-file secret scanning
+- `djlint` for Django template linting
+- `mypy` for source-focused static type checking
 - `ruff` for Python linting
 - `ruff format --check` for formatting enforcement
 - `bandit` for Python security scanning
+- `semgrep` for broader static security scanning
 - `pip-audit` as a manual-stage dependency audit
 
 ## Current status

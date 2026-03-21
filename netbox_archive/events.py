@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from core.events import OBJECT_DELETED
 from django.contrib.contenttypes.models import ContentType
@@ -13,7 +14,7 @@ from .state import clear_journal_snapshot_cache
 logger = logging.getLogger("netbox_archive.events")
 
 
-def process_events(events: list[dict]) -> None:
+def process_events(events: list[dict[str, Any]]) -> None:
     """
     Consume NetBox's queued events and persist an archive record for delete events.
 
@@ -52,7 +53,7 @@ def process_events(events: list[dict]) -> None:
         clear_journal_snapshot_cache()
 
 
-def _coerce_content_type(object_type) -> ContentType | None:
+def _coerce_content_type(object_type: Any) -> ContentType | None:
     if isinstance(object_type, ContentType):
         return object_type
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.urls import reverse
@@ -43,7 +45,9 @@ class ArchivedDeletion(NetBoxModel):
         )
 
     def __str__(self) -> str:
-        return f"{self.object_type.app_label}.{self.object_type.model} {self.object_repr}"
+        app_label = cast(str, self.object_type.app_label)
+        model = cast(str, self.object_type.model)
+        return f"{app_label}.{model} {self.object_repr}"
 
     def get_absolute_url(self) -> str:
-        return reverse("plugins:netbox_archive:archiveddeletion", kwargs={"pk": self.pk})
+        return cast(str, reverse("plugins:netbox_archive:archiveddeletion", kwargs={"pk": self.pk}))

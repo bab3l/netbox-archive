@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from django.core.management.base import BaseCommand
 
 from netbox_archive.retention import prune_archived_deletions
@@ -8,7 +10,7 @@ from netbox_archive.retention import prune_archived_deletions
 class Command(BaseCommand):
     help = "Prune expired archived deletion records according to plugin retention settings."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: Any) -> None:
         parser.add_argument(
             "--days",
             type=int,
@@ -20,7 +22,7 @@ class Command(BaseCommand):
             help="Report expired archive rows without deleting them.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         result = prune_archived_deletions(
             retention_days=options.get("days"),
             dry_run=options.get("dry_run", False),

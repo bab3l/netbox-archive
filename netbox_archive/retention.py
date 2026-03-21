@@ -88,8 +88,15 @@ def get_retention_cleanup_job_interval_minutes() -> int | None:
     return normalized
 
 
-def normalize_nonnegative_int(value, *, setting_name: str, log_invalid: bool = True) -> int | None:
+def normalize_nonnegative_int(
+    value: object, *, setting_name: str, log_invalid: bool = True
+) -> int | None:
     if value is None:
+        return None
+
+    if not isinstance(value, int | str | bytes | bytearray):
+        if log_invalid:
+            logger.warning("Ignoring invalid %s setting: %r", setting_name, value)
         return None
 
     try:

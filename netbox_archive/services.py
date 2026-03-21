@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date, datetime, time
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
@@ -50,7 +50,7 @@ def get_serialized_journal_entries(
 ) -> list[dict[str, Any]]:
     serialized_entries = getattr(deleted_object, "_netbox_archive_journal_entries", None)
     if serialized_entries is not None:
-        return make_json_safe(list(serialized_entries))
+        return cast(list[dict[str, Any]], make_json_safe(list(serialized_entries)))
 
     serialized_entries = pop_cached_journal_entries(
         app_label=content_type.app_label,
@@ -58,13 +58,13 @@ def get_serialized_journal_entries(
         object_id=object_id,
     )
     if serialized_entries is not None:
-        return make_json_safe(serialized_entries)
+        return cast(list[dict[str, Any]], make_json_safe(serialized_entries))
 
     entries = JournalEntry.objects.filter(
         assigned_object_type=content_type,
         assigned_object_id=object_id,
     ).select_related("created_by")
-    return make_json_safe(serialize_journal_entries(entries))
+    return cast(list[dict[str, Any]], make_json_safe(serialize_journal_entries(entries)))
 
 
 def serialize_journal_entries(entries: Iterable[JournalEntry]) -> list[dict[str, Any]]:

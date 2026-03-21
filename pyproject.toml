@@ -38,3 +38,23 @@ exclude_dirs = [
   ".venv",
   "dev",
 ]
+
+[tool.djlint]
+profile = "django"
+indent = 4
+max_line_length = 100
+
+[tool.mypy]
+python_version = "3.12"
+files = ["netbox_archive"]
+exclude = "netbox_archive/(tests|migrations)/"
+ignore_missing_imports = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_return_any = true
+strict_equality = true
+extra_checks = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

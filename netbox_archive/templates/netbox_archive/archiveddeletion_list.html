@@ -1,17 +1,16 @@
 {% extends 'generic/object_list.html' %}
 {% load i18n %}
-
 {% block content %}
-  <div class="alert alert-info" role="alert">
-    <h4 class="alert-heading mb-2">{% trans "Retention cleanup" %}</h4>
-    <p class="mb-1">
-      {% trans "If recurring retention cleanup is enabled, inspect scheduled runs under" %}
-      <strong>{% trans "Operations > Jobs" %}</strong>.
-    </p>
-    <p class="mb-0">
-      {% trans "The recurring job appears as" %}
-      <strong>Archive retention cleanup</strong>.
-    </p>
-  </div>
-  {{ block.super }}
+    <div class="alert alert-info" role="alert">
+        <h4 class="alert-heading mb-2">{% trans "Retention cleanup" %}</h4>
+        <p class="mb-1">
+            {% trans "If recurring retention cleanup is enabled, inspect scheduled runs under" %}
+            <strong>{% trans "Operations > Jobs" %}</strong>.
+        </p>
+        <p class="mb-0">
+            {% trans "The recurring job appears as" %}
+            <strong>Archive retention cleanup</strong>.
+        </p>
+    </div>
+    {{ block.super }}
 {% endblock %}

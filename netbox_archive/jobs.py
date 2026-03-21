@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
 from core.choices import JobStatusChoices
 from django.utils import timezone
@@ -17,11 +18,11 @@ class ArchiveRetentionCleanupJob(JobRunner):
     class Meta:
         name = "Archive retention cleanup"
 
-    def run(self, *args, **kwargs):
+    def run(self, *args: Any, **kwargs: Any) -> None:
         prune_archived_deletions()
 
 
-def schedule_retention_cleanup_job():
+def schedule_retention_cleanup_job() -> Any | None:
     interval_minutes = get_retention_cleanup_job_interval_minutes()
     if interval_minutes is None or get_retention_days() is None:
         return None

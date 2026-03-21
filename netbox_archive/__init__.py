@@ -26,7 +26,7 @@ class NetBoxArchiveConfig(PluginConfig):
         "netbox_archive.events.process_events",
     ]
 
-    def ready(self):
+    def ready(self) -> None:
         super().ready()
 
         events_pipeline = getattr(settings, "EVENTS_PIPELINE", ())

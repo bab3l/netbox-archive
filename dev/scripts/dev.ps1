@@ -1,6 +1,6 @@
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('dev-install', 'hooks-install', 'hooks-run', 'format', 'lint', 'security', 'audit')]
+    [ValidateSet('dev-install', 'hooks-install', 'hooks-run', 'format', 'lint', 'types', 'bandit', 'semgrep', 'secrets', 'templates', 'security', 'audit')]
     [string]$Task = 'hooks-run'
 )
 
@@ -29,8 +29,25 @@ switch ($Task) {
     'lint' {
         & $Python -m ruff check $RepoRoot
     }
+    'types' {
+        & $Python -m mypy --config-file (Join-Path $RepoRoot 'pyproject.toml')
+    }
+    'bandit' {
+        & $Python -m bandit -c (Join-Path $RepoRoot 'pyproject.toml') -r (Join-Path $RepoRoot 'netbox_archive') -x 'netbox_archive/tests,netbox_archive/migrations,dev,.venv'
+    }
+    'semgrep' {
+        & $Python (Join-Path $RepoRoot 'dev\scripts\run_semgrep.py')
+    }
+    'secrets' {
+        & $Python -m pre_commit run detect-secrets --all-files
+    }
+    'templates' {
+        & $Python -m pre_commit run djlint --all-files
+    }
     'security' {
         & $Python -m bandit -c (Join-Path $RepoRoot 'pyproject.toml') -r (Join-Path $RepoRoot 'netbox_archive') -x 'netbox_archive/tests,netbox_archive/migrations,dev,.venv'
+        & $Python (Join-Path $RepoRoot 'dev\scripts\run_semgrep.py')
+        & $Python -m pre_commit run detect-secrets --all-files
     }
     'audit' {
         & $Python -m pip_audit

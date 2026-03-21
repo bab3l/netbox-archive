@@ -14,8 +14,42 @@ repos:
       - id: mixed-line-ending
       - id: trailing-whitespace
 
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args:
+          - --baseline
+          - .secrets.baseline
+
   - repo: local
     hooks:
+      - id: djlint
+        name: djlint
+        entry: djlint --profile=django netbox_archive/templates --check
+        language: python
+        additional_dependencies:
+          - djlint==1.36.4
+        pass_filenames: false
+
+      - id: semgrep
+        name: semgrep
+        entry: python dev/scripts/run_semgrep.py
+        language: python
+        additional_dependencies:
+          - semgrep==1.156.0
+        pass_filenames: false
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: mypy --config-file pyproject.toml
+        language: python
+        additional_dependencies:
+          - mypy==1.19.1
+        pass_filenames: false
+
       - id: ruff-check
         name: ruff check
         entry: ruff check --no-cache
