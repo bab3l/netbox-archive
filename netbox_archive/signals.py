@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, TypeVar, cast
 
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
@@ -9,7 +10,14 @@ from .services import serialize_journal_entries
 from .state import cache_journal_entries
 
 
-@receiver(pre_delete)
+SignalHandler = TypeVar("SignalHandler", bound=Callable[..., Any])
+typed_receiver: Callable[..., Callable[[SignalHandler], SignalHandler]] = cast(
+    Callable[..., Callable[[SignalHandler], SignalHandler]],
+    receiver,
+)
+
+
+@typed_receiver(pre_delete)
 def snapshot_journal_entries(sender: Any, instance: Any, **kwargs: Any) -> None:
     journal_entries = getattr(instance, "journal_entries", None)
     if journal_entries is None or not hasattr(journal_entries, "all"):
