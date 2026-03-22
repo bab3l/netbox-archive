@@ -1,3 +1,3 @@
-from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.models import ContentType as ObjectType
 
-class ObjectType(ContentType): ...
+__all__ = ["ObjectType"]

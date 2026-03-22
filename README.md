@@ -118,6 +118,10 @@ The default pre-commit setup includes:
 - `semgrep` for broader static security scanning
 - `pip-audit` as a manual-stage dependency audit
 
+Type checking runs through `dev/scripts/run_mypy.py`, which provides a dedicated
+lightweight Django runtime for `mypy`'s Django and DRF plugins without requiring
+the full NetBox runtime package in the local virtual environment.
+
 ## Current status
 
 This repository currently contains a working first pass of the delete archive flow:

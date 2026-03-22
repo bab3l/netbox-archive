@@ -19,7 +19,7 @@ lint:
 	$(PYTHON) -m ruff check .
 
 types:
-	$(PYTHON) -m mypy --config-file pyproject.toml
+	$(PYTHON) dev/scripts/run_mypy.py --config-file pyproject.toml
 
 
 bandit:

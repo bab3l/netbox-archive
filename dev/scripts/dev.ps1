@@ -30,7 +30,7 @@ switch ($Task) {
         & $Python -m ruff check $RepoRoot
     }
     'types' {
-        & $Python -m mypy --config-file (Join-Path $RepoRoot 'pyproject.toml')
+        & $Python (Join-Path $RepoRoot 'dev\scripts\run_mypy.py') --config-file (Join-Path $RepoRoot 'pyproject.toml')
     }
     'bandit' {
         & $Python -m bandit -c (Join-Path $RepoRoot 'pyproject.toml') -r (Join-Path $RepoRoot 'netbox_archive') -x 'netbox_archive/tests,netbox_archive/migrations,dev,.venv'
