@@ -48,7 +48,8 @@ max_line_length = 100
 python_version = "3.12"
 files = ["netbox_archive"]
 exclude = "netbox_archive/(tests|migrations)/"
-ignore_missing_imports = true
+mypy_path = "typings"
+ignore_missing_imports = false
 check_untyped_defs = true
 disallow_untyped_calls = true
 disallow_untyped_decorators = true
@@ -64,3 +65,18 @@ warn_unused_configs = true
 warn_redundant_casts = true
 no_implicit_reexport = true
 no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = [
+  "django.conf",
+  "django.db",
+  "django.db.models.signals",
+  "django.dispatch",
+  "django.utils.functional",
+  "django.utils.translation",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["netbox_archive.models"]
+disable_error_code = ["assignment"]

@@ -47,6 +47,11 @@ repos:
         entry: mypy --config-file pyproject.toml
         language: python
         additional_dependencies:
+          - Django==5.2.12
+          - django-stubs==5.2.9
+          - django-tables2==2.8.0
+          - djangorestframework==3.16.1
+          - djangorestframework-stubs==3.16.8
           - mypy==1.19.1
         pass_filenames: false
 
