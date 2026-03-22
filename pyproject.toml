@@ -81,7 +81,3 @@ module = [
   "django.utils.translation",
 ]
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["netbox_archive.models"]
-disable_error_code = ["assignment"]

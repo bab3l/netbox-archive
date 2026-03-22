@@ -1,9 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import TYPE_CHECKING, Any
-from uuid import UUID
-
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.urls import reverse
@@ -17,20 +13,6 @@ class ArchivedDeletion(NetBoxModel):
     """
 
     _netbox_private = False
-
-    if TYPE_CHECKING:
-        deleted_at: datetime
-        object_type: ContentType
-        object_id: str
-        object_repr: str
-        request_id: UUID | None
-        username: str
-        user_id: int | None
-        changelog_message: str
-        source: str
-        data: dict[str, Any]
-        snapshots: dict[str, Any]
-        journal_entries: list[dict[str, Any]]
 
     deleted_at = models.DateTimeField(default=timezone.now, db_index=True)
     object_type = models.ForeignKey(
