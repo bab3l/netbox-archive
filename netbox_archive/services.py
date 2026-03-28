@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.functional import Promise
 from extras.models import JournalEntry
 
+from .models import EVENT_OCCURRED_AT_NOT_FOR_REVIEW
 from .models import ArchivedDeletion
 from .plugin_config import is_archive_journal_entries_enabled
 from .retention import get_retention_until
@@ -26,7 +27,12 @@ def build_archive_record(*, event: dict[str, Any], content_type: ContentType) ->
     user = event.get("user")
     retention_class = _extract_retention_class(event)
     deleted_at = timezone.now()
-    event_occurred_at = _extract_event_occurred_at(event)
+    raw_event_occurred_at = _extract_event_occurred_at(event)
+    event_occurred_at = (
+        raw_event_occurred_at
+        if raw_event_occurred_at is not None
+        else EVENT_OCCURRED_AT_NOT_FOR_REVIEW
+    )
 
     return ArchivedDeletion(
         deleted_at=deleted_at,
@@ -43,7 +49,7 @@ def build_archive_record(*, event: dict[str, Any], content_type: ContentType) ->
         event_occurred_at=event_occurred_at,
         event_occurred_at_status=(
             ArchivedDeletion.ProvenanceAvailability.PRESENT
-            if event_occurred_at is not None
+            if raw_event_occurred_at is not None
             else ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
         ),
         change_reference=_extract_change_reference(event=event, data=data, snapshots=snapshots),

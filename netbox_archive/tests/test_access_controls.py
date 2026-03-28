@@ -177,3 +177,78 @@ class ArchiveAccessControlTest(APITestCase):
         )
         self.assertEqual(audit_entry.reason, "investigation closed")
         self.assertIn("Released legal hold for 1 archived deletion record(s).", stdout.getvalue())
+
+    def test_capture_failure_log_ui_requires_log_permission(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("plugins:netbox_archive:archivecapturefailure_list"),
+        )
+
+        self.assertHttpStatus(response, status.HTTP_403_FORBIDDEN)
+
+    def test_capture_failure_log_ui_renders_with_log_permission(self):
+        ArchiveCaptureFailure.objects.create(
+            object_type_label="dcim.site",
+            object_id="ui-failure-row",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="ui visibility",
+        )
+        self.add_permissions("netbox_archive.view_log_archivecapturefailure")
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("plugins:netbox_archive:archivecapturefailure_list"),
+        )
+
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        content = response.content.decode()
+        self.assertIn("ui-failure-row", content)
+        self.assertIn("Sensitive diagnostic data", content)
+
+    def test_capture_failure_list_ui_respects_failure_reason_filter(self):
+        ArchiveCaptureFailure.objects.create(
+            object_type_label="dcim.site",
+            object_id="ui-cf-filter-include-xyz",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="in row",
+            event_type="object_deleted",
+        )
+        ArchiveCaptureFailure.objects.create(
+            object_type_label="dcim.site",
+            object_id="ui-cf-filter-exclude-xyz",
+            failure_reason=ArchiveCaptureFailure.FailureReason.ARCHIVE_PERSIST_FAILED,
+            failure_message="out row",
+            event_type="object_deleted",
+        )
+        self.add_permissions("netbox_archive.view_log_archivecapturefailure")
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("plugins:netbox_archive:archivecapturefailure_list"),
+            {"failure_reason": ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY},
+        )
+
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        text = response.content.decode()
+        self.assertIn("ui-cf-filter-include-xyz", text)
+        self.assertNotIn("ui-cf-filter-exclude-xyz", text)
+
+    def test_capture_failure_detail_ui_requires_log_permission(self):
+        failure = ArchiveCaptureFailure.objects.create(
+            object_type_label="dcim.site",
+            object_id="ui-cf-detail-secret",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="detail row",
+            event_type="object_deleted",
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse(
+                "plugins:netbox_archive:archivecapturefailure",
+                kwargs={"pk": failure.pk},
+            ),
+        )
+
+        self.assertHttpStatus(response, status.HTTP_403_FORBIDDEN)

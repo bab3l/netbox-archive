@@ -6,9 +6,9 @@ This file orients automated agents and humans working on **netbox-archive**: a N
 
 | Area | Purpose |
 |------|---------|
-| `netbox_archive/` | Plugin package: models, signals, API, UI, management commands, retention and disposal |
-| `netbox_archive/tests/` | **Unit and integration tests belong here** (fast, pytest/Django test runner against minimal settings) |
-| `docs/` | Product and compliance planning (`compliance-implementation-plan.md`, `ROADMAP.md`, `PROJECT_PLAN.md`) |
+| `netbox_archive/` | Plugin package: models, signals, API, UI, management commands, retention, disposal, `plugin_config.py` |
+| `netbox_archive/tests/` | Django tests (`APITestCase`); requires NetBox app context—run via `manage.py test netbox_archive.tests` in a NetBox environment (e.g. [dev/README.md](../dev/README.md) Docker stack) |
+| `docs/` | Product, compliance; **state + next targets:** `IMPLEMENTATION_GAPS.md`; **operators:** `OPERATIONS.md`, `RECONCILIATION.md` |
 | `dev/` | Scripts for mypy, semgrep, local tooling |
 | `typings/` | Typing stubs for NetBox/Django integration |
 
@@ -39,17 +39,23 @@ With `.venv` and `requirements-dev.txt` installed:
 
 Or use `make` / `dev\scripts\dev.ps1` as described in `README.md` (`lint`, `types`, `format`, `security`, `audit`).
 
-Plugin tests (when NetBox test settings are available in your environment):
+Plugin tests run **inside NetBox** (not standalone pytest in this repo’s default layout):
 
 ```text
-.venv\Scripts\python -m pytest netbox_archive/tests/
+cd dev
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py test netbox_archive.tests
 ```
+
+If you add `pytest-django` and NetBox settings locally, `pytest netbox_archive/tests/` may work; the supported path above matches CI-style NetBox 4.1.x.
 
 ## Where to read next
 
 - `docs/PROJECT_PLAN.md` — goals, boundaries, test split, hook strategy
 - `docs/ROADMAP.md` — NetBox version ladder and harness performance track
 - `docs/compliance-implementation-plan.md` — phased compliance features and status
+- `docs/OPERATIONS.md` — operator guide: verify, export, disposal, capture failure log (UI/API), prune, legal hold
+- `docs/RECONCILIATION.md` — operator guide for `reconcile_archived_deletions` and `--objectchange`
+- `docs/IMPLEMENTATION_GAPS.md` — current implementation snapshot and **ranked next targets**
 - `docs/MULTI_ROOT_WORKSPACE.md` — opening plugin + harness in one VS Code / Cursor window
 
 ## Cursor rules

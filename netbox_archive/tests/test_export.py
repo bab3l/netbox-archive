@@ -3,7 +3,8 @@ from __future__ import annotations
 import csv
 import json
 from datetime import timedelta
-from tempfile import TemporaryDirectory
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
@@ -12,6 +13,7 @@ from django.utils import timezone
 from dcim.models import Site
 from netbox_archive.export import _calculate_package_hash
 from netbox_archive.export import _hash_file
+from netbox_archive.export import export_archived_deletions_package
 from netbox_archive.models import ArchiveCaptureFailure
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchivedDeletionDisposal
@@ -243,8 +245,15 @@ class ArchivedDeletionExportTest(APITestCase):
         self.assertEqual(len(legal_hold_payload), 1)
         self.assertEqual(legal_hold_payload[0]["reason"], "recent hold")
 
+    def test_export_archived_deletions_package_raises_when_output_dir_is_existing_file(self):
+        with NamedTemporaryFile(delete=False) as tmp:
+            file_path = tmp.name
+        try:
+            with self.assertRaises(FileExistsError):
+                export_archived_deletions_package(output_dir=file_path)
+        finally:
+            Path(file_path).unlink(missing_ok=True)
+
     @staticmethod
     def _build_path(export_dir: str, filename: str):
-        from pathlib import Path
-
         return Path(export_dir) / filename

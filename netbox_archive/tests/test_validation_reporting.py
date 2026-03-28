@@ -12,6 +12,7 @@ from dcim.models import Site
 from netbox_archive.models import ArchiveCaptureFailure
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchivedDeletionDisposal
+from netbox_archive.verification import build_archive_report
 from utilities.testing import APITestCase
 
 
@@ -194,3 +195,101 @@ class ArchiveValidationReportingTest(APITestCase):
         self.assertIn("Archived deletions: 1", output)
         self.assertIn("Archived deletions by object type:", output)
         self.assertIn(" - dcim.site: 1", output)
+
+
+class BuildArchiveReportTest(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.site_type = ContentType.objects.get_for_model(Site)
+
+    def test_build_archive_report_with_days_filters_archives_disposals_and_failures(self):
+        now = timezone.now()
+        ArchivedDeletion.objects.create(
+            deleted_at=now - timedelta(days=20),
+            object_type=self.site_type,
+            object_id="bar-old-arch",
+            object_repr="Old Arch",
+            username="u",
+            data={"name": "Old Arch"},
+            snapshots={"prechange": {"name": "Old Arch"}},
+            journal_entries=[],
+        )
+        ArchivedDeletion.objects.create(
+            deleted_at=now - timedelta(hours=1),
+            object_type=self.site_type,
+            object_id="bar-new-arch",
+            object_repr="New Arch",
+            username="u",
+            data={"name": "New Arch"},
+            snapshots={"prechange": {"name": "New Arch"}},
+            journal_entries=[],
+        )
+        ArchivedDeletionDisposal.objects.create(
+            disposed_at=now - timedelta(days=15),
+            archived_deletion_pk=999001,
+            object_type=self.site_type,
+            object_type_label="dcim.site",
+            object_id="old-disp",
+            object_repr="Old Disp",
+            retention_class=ArchivedDeletion.RetentionClass.OPERATIONAL.value,
+            disposal_approved_at=now,
+            disposal_approved_by="approver",
+            disposed_by="operator",
+            disposal_reason="retention expired",
+            record_hash="hash-old-disp",
+        )
+        ArchivedDeletionDisposal.objects.create(
+            disposed_at=now - timedelta(hours=2),
+            archived_deletion_pk=999002,
+            object_type=self.site_type,
+            object_type_label="dcim.site",
+            object_id="new-disp",
+            object_repr="New Disp",
+            retention_class=ArchivedDeletion.RetentionClass.OPERATIONAL.value,
+            disposal_approved_at=now,
+            disposal_approved_by="approver",
+            disposed_by="operator",
+            disposal_reason="retention expired",
+            record_hash="hash-new-disp",
+        )
+        ArchiveCaptureFailure.objects.create(
+            created_at=now - timedelta(days=14),
+            object_type_label="dcim.site",
+            object_id="old-cap",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="old",
+            event_type="object_deleted",
+        )
+        ArchiveCaptureFailure.objects.create(
+            created_at=now - timedelta(hours=3),
+            object_type_label="dcim.site",
+            object_id="new-cap",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="new",
+            event_type="object_deleted",
+        )
+
+        report = build_archive_report(days=5, now=now)
+        self.assertEqual(report.days, 5)
+        self.assertEqual(report.generated_at, now)
+        self.assertEqual(report.archived_deletions_total, 1)
+        self.assertEqual(report.disposals_total, 1)
+        self.assertEqual(report.capture_failures_total, 1)
+        self.assertEqual(report.archived_deletions_by_object_type.get("dcim.site"), 1)
+        self.assertEqual(report.unresolved_capture_failures, 1)
+
+    def test_build_archive_report_without_days_counts_entire_table(self):
+        now = timezone.now()
+        ArchivedDeletion.objects.create(
+            deleted_at=now - timedelta(days=500),
+            object_type=self.site_type,
+            object_id="bar-ancient",
+            object_repr="Ancient",
+            username="z",
+            data={"name": "Ancient"},
+            snapshots={"prechange": {"name": "Ancient"}},
+            journal_entries=[],
+        )
+        report = build_archive_report(days=None, now=now)
+        self.assertIsNone(report.days)
+        self.assertGreaterEqual(report.archived_deletions_total, 1)

@@ -1,10 +1,12 @@
 from core.models import ObjectType
 from netbox.api.fields import ContentTypeField
 from netbox.api.serializers import NetBoxModelSerializer
+from rest_framework import serializers
 
 from netbox_archive.models import ArchivedDeletion
+from netbox_archive.models import ArchiveCaptureFailure
 
-__all__ = ("ArchivedDeletionSerializer",)
+__all__ = ("ArchivedDeletionSerializer", "ArchiveCaptureFailureSerializer")
 
 
 class ArchivedDeletionSerializer(NetBoxModelSerializer):
@@ -77,3 +79,48 @@ class ArchivedDeletionSerializer(NetBoxModelSerializer):
             "actor_display_name",
             "request_method",
         )
+
+
+class ArchiveCaptureFailureSerializer(serializers.ModelSerializer):
+    url = serializers.HyperlinkedIdentityField(
+        view_name="plugins-api:netbox_archive-api:archivecapturefailure-detail",
+    )
+    display = serializers.SerializerMethodField()
+    object_type = ContentTypeField(
+        queryset=ObjectType.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+
+    class Meta:
+        model = ArchiveCaptureFailure
+        fields = [
+            "id",
+            "url",
+            "display",
+            "created_at",
+            "last_seen_at",
+            "resolved_at",
+            "event_type",
+            "object_type",
+            "object_type_label",
+            "object_id",
+            "request_id",
+            "failure_reason",
+            "failure_message",
+            "event_payload",
+            "occurrences",
+        ]
+        brief_fields = (
+            "id",
+            "url",
+            "display",
+            "last_seen_at",
+            "failure_reason",
+            "object_type_label",
+            "object_id",
+            "resolved_at",
+        )
+
+    def get_display(self, obj: ArchiveCaptureFailure) -> str:
+        return str(obj)

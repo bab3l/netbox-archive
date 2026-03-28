@@ -4,8 +4,12 @@ from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.views.generic import TemplateView
 from netbox.views import generic
 
+from .filtersets import ArchiveCaptureFailureFilterSet
+from .forms import ArchiveCaptureFailureFilterForm
 from .models import ArchivedDeletion
+from .models import ArchiveCaptureFailure
 from .tables import ArchivedDeletionTable
+from .tables import ArchiveCaptureFailureTable
 from .verification import build_archive_report
 from .verification import verify_archive_health
 
@@ -18,6 +22,25 @@ class ArchivedDeletionListView(generic.ObjectListView):
 
 class ArchivedDeletionView(generic.ObjectView):
     queryset = ArchivedDeletion.objects.all()
+
+
+class ArchiveCaptureFailureListView(generic.ObjectListView):
+    queryset = ArchiveCaptureFailure.objects.all()
+    table = ArchiveCaptureFailureTable
+    filterset = ArchiveCaptureFailureFilterSet
+    filterset_form = ArchiveCaptureFailureFilterForm
+    template_name = "netbox_archive/archivecapturefailure_list.html"
+
+    def get_required_permission(self):
+        return "netbox_archive.view_log_archivecapturefailure"
+
+
+class ArchiveCaptureFailureView(generic.ObjectView):
+    queryset = ArchiveCaptureFailure.objects.all()
+    template_name = "netbox_archive/archivecapturefailure.html"
+
+    def get_required_permission(self):
+        return "netbox_archive.view_log_archivecapturefailure"
 
 
 class ComplianceDashboardView(PermissionRequiredMixin, TemplateView):

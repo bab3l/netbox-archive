@@ -32,27 +32,45 @@ By the end of this plan, the plugin should support:
 
 ## Implementation Status
 
-Status as of 2026-03-22.
+Status as of **2026-03-29**.
 
-- Phase 1: complete
-	- tamper-evident archive fields, canonical hashing, immutability checks, and verification command are implemented
+- Phase 1: **largely complete** (see **Documentation vs code** below)
+	- tamper-evident archive fields, canonical per-row hashing, immutability checks, and verification command are implemented
+	- **`previous_record_hash` and hash-chain verification are not implemented** (still optional future work)
 - Phase 2: complete
 	- retention classification and provenance fields for actor display name, request path, request method, source IP, event timestamp, and change reference are implemented with explicit unavailable markers
 - Phase 3: complete
 	- retention windows, legal hold, pending-disposal workflow, disposal ledger, and disposal approval metadata are implemented
-- Phase 4: complete
-	- archive capture failures and reconciliation reporting are implemented
-- Phase 5: complete
-	- verification now checks integrity and governance conditions, and reporting is available in text and JSON formats with UI/API summaries
+- Phase 4: **partial**
+	- `ArchiveCaptureFailure` persistence and CLI reconciliation are implemented; unresolved failures appear in **verification** and the **compliance summary API**
+	- **changelog reconciliation (shipped):** `reconcile_archived_deletions --objectchange --days N` correlates **`core.ObjectChange` delete** rows with archives (missing archive, duplicate keys, orphan archives); JSON output and CI-style `--fail-on-missing-archive` / `--fail-on-orphan-archive`; **operator guide:** [RECONCILIATION.md](./RECONCILIATION.md)
+	- **capture failure browser (shipped):** read-only **UI** and **REST** list/detail for `ArchiveCaptureFailure` with search/filters; permission **`netbox_archive.view_log_archivecapturefailure`**; **operator guide:** [OPERATIONS.md](./OPERATIONS.md#4-archive-capture-failures-triage)
+	- **not implemented:** correlation with sources **outside** NetBox changelog
+- Phase 5: **largely complete** (see **Documentation vs code** below)
+	- verification checks per-row hash, required metadata fields, governance rules, unresolved capture failures; reporting in text/JSON with UI/API summaries
+	- **hash-chain continuity** is not checked (no chain field)
 - Phase 6: partial
 	- dedicated compliance permissions, legal-hold audit entries, permission-gated compliance summary surfaces, and disposal separation-of-duties enforcement are implemented
 	- remaining work is to extend those permissions to any future interactive approval/export workflows beyond CLI and summary surfaces
 - Phase 7: complete
 	- evidence package export, CSV summaries, and manifest hashing are implemented
 - Phase 8: partial
-	- tests exist for integrity, provenance, retention, disposal, reconciliation, reporting, access control, and export package integrity
-	- broader end-to-end workflow coverage now includes compliance summary/dashboard regressions and export filtering across disposals and legal-hold actions
-	- local runtime observation of real delete-event shapes is now available as an opt-in development aid for future provenance hardening
+	- tests exist for integrity, provenance, retention, disposal, reconciliation, reporting, access control, export package integrity, plugin config flags, and delete-target registry import layout
+	- broader end-to-end workflow coverage and provenance permutations from real events continue (see harness + [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md))
+
+### Operational configuration
+
+- `PLUGINS_CONFIG["netbox_archive"]["archive_delete_events"]` — when `false`, no archive rows, no capture-failure records for deletes, no debug observations for deletes, no synthetic enqueue for event-rule exclusions; retention prune in `process_events` still runs.
+- `PLUGINS_CONFIG["netbox_archive"]["archive_journal_entries"]` — when `false`, archived `journal_entries` is always `[]` and journal snapshot signals are skipped.
+
+### Documentation vs code (intentional deltas)
+
+| Topic | Plan / acceptance text | Current code |
+|-------|------------------------|--------------|
+| Hash chain | `previous_record_hash`, chain continuity in verification | Per-row SHA-256 only |
+| Reconciliation | Flag duplicates / suspicious gaps | Base command: counts + `--fail-on-unresolved`. **Plus** `--objectchange --days N`: changelog vs archive matching, duplicates, missing/orphan samples, JSON. **Not** yet: non-changelog sources, dedicated reconciliation UI/API |
+| Capture failures in UI/API | Queryable failures | **Read-only** list/detail UI and REST (`/api/plugins/netbox_archive/archive-capture-failures/`) with filters; permission `view_log_archivecapturefailure`. Verification and compliance summary APIs still expose **aggregates** for users with `verify_archiveddeletion` |
+| Provenance quality | “Required metadata” | Literal `unavailable` satisfies non-empty string checks |
 
 ## Phase 1: Tamper-Evident Archive Records
 
@@ -69,14 +87,14 @@ Add the following fields to `ArchivedDeletion`:
 - `archive_schema_version`
 - `record_hash`
 - `hash_algorithm`
-- `previous_record_hash`
+- `previous_record_hash` *(not implemented in code as of 2026-03-28)*
 - `integrity_status`
 
 Update archive construction to:
 
 - build a canonical JSON payload from the evidence fields
 - hash the canonical payload using a stable algorithm such as SHA-256
-- optionally chain records using `previous_record_hash`
+- optionally chain records using `previous_record_hash` *(optional future work)*
 - store the schema version used for serialization
 
 Add model-layer protections to prevent routine update/delete operations on archived rows.
@@ -183,13 +201,13 @@ Add a reconciliation command that:
 - enumerates archived deletions by period
 - enumerates recorded failures by period
 - reports unresolved failures
-- flags duplicate or suspiciously missing events
+- flags duplicate or suspiciously missing events *(partially: see `reconcile_archived_deletions --objectchange` vs `core.ObjectChange` deletes, duplicate archive keys in window; broader heuristics and non-changelog correlation remain open)*
 
 ### Acceptance Criteria
 
 - every skipped or failed archive attempt is queryable
-- unresolved failures are visible through CLI and UI/API
-- reconciliation reports can be run for a date range
+- unresolved failures are visible through CLI, **row-level** capture failure UI/API *(permission `view_log_archivecapturefailure`)*, aggregate compliance summary, and verification
+- reconciliation reports can be run for a date range *(including JSON output for automation)*
 
 ## Phase 5: Verification and Validation Tooling
 
@@ -202,7 +220,7 @@ Make the plugin usable as a validation control instead of only a retention store
 Add a management command such as `verify_archived_deletions` that checks:
 
 - row hash validity
-- hash-chain continuity
+- hash-chain continuity *(not implemented; no `previous_record_hash`)*
 - required metadata presence
 - legal-hold violations
 - expired-but-not-disposed records
@@ -304,7 +322,7 @@ Back the compliance-oriented behavior with explicit tests.
 - legal hold behavior
 - retention class handling
 - disposal approval workflow
-- capture failure persistence
+- capture failure persistence and capture-failure log permission enforcement (UI/API)
 - reconciliation output
 - verification command failures and successes
 - permission enforcement for evidence access and disposal approval
@@ -347,17 +365,20 @@ This plugin alone should not be treated as the sole compliance control for SOX o
 
 ## Recommended Next Implementation Task
 
-Start the remaining Phase 8 expansion work:
+See **ranked targets** in [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked). At a high level (as of **2026-03-29**):
 
-- add broader end-to-end coverage for export workflows and compliance dashboard surfaces
-- add more provenance-source permutations from real event payload shapes as they are observed
-- expand governance regression coverage around disposal, legal-hold, and export interactions
+1. **Provenance-aware verification** — treat weak provenance as findings when policies require it.
+2. **Reconciliation UX** — surface reconciliation results in NetBox (job, model, or API) beyond CLI/CI JSON.
+3. **Phase 6 / Phase 8** — interactive governance workflows and broader E2E tests (see [ROADMAP.md](./ROADMAP.md)).
 
-That hardens the current compliance feature set rather than adding a new major capability area.
+**Operator documentation pack** is in [OPERATIONS.md](./OPERATIONS.md) and [RECONCILIATION.md](./RECONCILIATION.md).
 
 ## Related documents
 
 - [PROJECT_PLAN.md](./PROJECT_PLAN.md) — repository boundaries, quality gates, success criteria
-- [ROADMAP.md](./ROADMAP.md) — NetBox version ladder and harness performance track
+- [ROADMAP.md](./ROADMAP.md) — NetBox version ladder, harness performance, hardening backlog, decisions
+- [OPERATIONS.md](./OPERATIONS.md) — end-user / operator guide for verification, export, disposal, failures, prune, legal hold
+- [RECONCILIATION.md](./RECONCILIATION.md) — end-user / operator guide for reconciliation and changelog correlation
+- [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md) — concise gap list for prioritization
 - [AGENTS.md](../AGENTS.md) — contributor and agent onboarding
 - [MULTI_ROOT_WORKSPACE.md](./MULTI_ROOT_WORKSPACE.md) — plugin + harness in one VS Code / Cursor workspace

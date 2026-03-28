@@ -6,6 +6,7 @@ from django.core.management import call_command, CommandError
 from dcim.models import Site
 from netbox_archive.integrity import ARCHIVE_HASH_ALGORITHM, ARCHIVE_SCHEMA_VERSION
 from netbox_archive.models import ArchivedDeletion
+from netbox_archive.verification import verify_archive_health
 from utilities.testing import APITestCase
 
 
@@ -98,3 +99,51 @@ class ArchivedDeletionIntegrityTest(APITestCase):
             ArchivedDeletion.IntegrityStatus.FAILED,
         )
         self.assertIsNotNone(archived_deletion.integrity_verified_at)
+
+    def test_verify_archived_deletions_command_scopes_to_pk(self):
+        good = ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="pk-scope-good",
+            object_repr="PK scope good",
+            username="tester",
+            data={"name": "PK scope good"},
+            snapshots={"prechange": {"name": "PK scope good"}},
+            journal_entries=[],
+        )
+        bad = ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="pk-scope-bad",
+            object_repr="PK scope bad",
+            username="tester",
+            data={"name": "PK scope bad"},
+            snapshots={"prechange": {"name": "PK scope bad"}},
+            journal_entries=[],
+        )
+        ArchivedDeletion.objects.filter(pk=bad.pk).update(
+            data={"name": "PK scope bad tampered"},
+        )
+
+        summary = verify_archive_health(record_pks=[good.pk])
+        self.assertEqual(summary.archived_records_checked, 1)
+        self.assertEqual(summary.archived_record_failures, 0)
+
+        stdout = StringIO()
+        call_command(
+            "verify_archived_deletions",
+            "--pk",
+            str(good.pk),
+            stdout=stdout,
+        )
+        self.assertIn("Verified 1 archived deletion record(s);", stdout.getvalue())
+
+        with self.assertRaises(CommandError):
+            call_command("verify_archived_deletions", "--pk", str(bad.pk))
+
+        with self.assertRaises(CommandError):
+            call_command(
+                "verify_archived_deletions",
+                "--pk",
+                str(good.pk),
+                "--pk",
+                str(bad.pk),
+            )

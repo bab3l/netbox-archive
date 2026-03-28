@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from dcim.models import Site
 from netbox_archive.events import process_events
+from netbox_archive.models import EVENT_OCCURRED_AT_NOT_FOR_REVIEW
 from netbox_archive.models import ArchivedDeletion
 from utilities.testing import APITestCase
 
@@ -103,7 +104,10 @@ class ArchivedDeletionProvenanceTest(APITestCase):
             archived_deletion.event_occurred_at_status,
             ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE,
         )
-        self.assertIsNone(archived_deletion.event_occurred_at)
+        self.assertEqual(
+            archived_deletion.event_occurred_at,
+            EVENT_OCCURRED_AT_NOT_FOR_REVIEW,
+        )
         self.assertEqual(
             archived_deletion.change_reference,
             ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE,

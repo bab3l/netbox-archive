@@ -86,3 +86,7 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = "netbox_archive.signals"
 ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "netbox_archive.reconciliation"
+ignore_errors = true

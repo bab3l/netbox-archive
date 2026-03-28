@@ -20,6 +20,15 @@ class ArchiveObservedEventTest(APITestCase):
     def setUpTestData(cls) -> None:
         cls.site_type = ContentType.objects.get_for_model(Site)
 
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "debug_capture_delete_events": False,
+            }
+        }
+    )
     def test_process_events_does_not_capture_observations_when_disabled(self) -> None:
         process_events(
             [
@@ -118,3 +127,34 @@ class ArchiveObservedEventTest(APITestCase):
         self.assertEqual(len(payload), 1)
         self.assertEqual(payload[0]["object_id"], "3005")
         self.assertIn("request_method", payload[0]["payload_keys"])
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "debug_capture_delete_events": True,
+                "debug_capture_delete_events_max_records": "not-an-int",
+            }
+        }
+    )
+    def test_invalid_debug_capture_max_records_logs_warning(self) -> None:
+        with self.assertLogs("netbox_archive.events", level="WARNING") as captured:
+            process_events(
+                [
+                    {
+                        "event_type": OBJECT_DELETED,
+                        "object_type": self.site_type,
+                        "object_id": 3010,
+                        "object_repr": "Invalid cap site",
+                        "username": "cap-tester",
+                    }
+                ]
+            )
+
+        self.assertTrue(
+            any("debug_capture_delete_events_max_records" in entry for entry in captured.output),
+        )
+        self.assertTrue(
+            ArchiveObservedEvent.objects.filter(object_id="3010").exists(),
+        )

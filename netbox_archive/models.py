@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -8,12 +10,17 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from netbox.models import NetBoxModel
+from utilities.querysets import RestrictedQuerySet
 
 from .integrity import (
     ARCHIVE_HASH_ALGORITHM,
     ARCHIVE_SCHEMA_VERSION,
     calculate_archived_deletion_hash,
 )
+
+# UTC Unix epoch — stored when no real pipeline timestamp exists (not for audit-time review).
+# Keep in sync with migration 0009_archiveddeletion_event_occurred_at_epoch_sentinel (record hash).
+EVENT_OCCURRED_AT_NOT_FOR_REVIEW = datetime(1970, 1, 1, 0, 0, tzinfo=dt_timezone.utc)
 
 
 class ArchivedDeletion(NetBoxModel):
@@ -60,7 +67,10 @@ class ArchivedDeletion(NetBoxModel):
     request_path = models.CharField(max_length=500, default=ProvenanceAvailability.UNAVAILABLE)
     request_method = models.CharField(max_length=16, default=ProvenanceAvailability.UNAVAILABLE)
     source_ip = models.CharField(max_length=64, default=ProvenanceAvailability.UNAVAILABLE)
-    event_occurred_at = models.DateTimeField(blank=True, null=True, db_index=True)
+    event_occurred_at = models.DateTimeField(
+        default=EVENT_OCCURRED_AT_NOT_FOR_REVIEW,
+        db_index=True,
+    )
     event_occurred_at_status = models.CharField(
         max_length=16,
         choices=ProvenanceAvailability.choices,
@@ -194,9 +204,7 @@ class ArchivedDeletion(NetBoxModel):
             "request_path": self.request_path,
             "request_method": self.request_method,
             "source_ip": self.source_ip,
-            "event_occurred_at": (
-                self.event_occurred_at.isoformat() if self.event_occurred_at else None
-            ),
+            "event_occurred_at": self.event_occurred_at.isoformat(),
             "event_occurred_at_status": self.event_occurred_at_status,
             "change_reference": self.change_reference,
             "changelog_message": self.changelog_message,
@@ -288,6 +296,8 @@ class ArchivedDeletionLegalHoldAction(models.Model):
 
 
 class ArchiveCaptureFailure(models.Model):
+    objects = RestrictedQuerySet.as_manager()
+
     class FailureReason(models.TextChoices):
         INCOMPLETE_IDENTITY = "incomplete_identity", "Incomplete identity"
         UNSUPPORTED_OBJECT_TYPE = "unsupported_object_type", "Unsupported object type"
@@ -320,10 +330,20 @@ class ArchiveCaptureFailure(models.Model):
             models.Index(fields=("failure_reason", "resolved_at")),
             models.Index(fields=("created_at",)),
         )
+        permissions = (
+            # Codename must end with _<model_name> (here: archivecapturefailure) for NetBox permission parsing.
+            (
+                "view_log_archivecapturefailure",
+                "Can view archive capture failure records",
+            ),
+        )
 
     def __str__(self) -> str:
         object_identity = self.object_id or "unknown-object"
         return f"{self.failure_reason} {self.object_type_label} {object_identity}".strip()
+
+    def get_absolute_url(self) -> str:
+        return reverse("plugins:netbox_archive:archivecapturefailure", kwargs={"pk": self.pk})
 
     @property
     def is_resolved(self) -> bool:

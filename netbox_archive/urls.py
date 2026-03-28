@@ -20,4 +20,14 @@ urlpatterns = [
         views.ArchivedDeletionView.as_view(),
         name="archiveddeletion",
     ),
+    path(
+        "capture-failures/",
+        views.ArchiveCaptureFailureListView.as_view(),
+        name="archivecapturefailure_list",
+    ),
+    path(
+        "capture-failures/<int:pk>/",
+        views.ArchiveCaptureFailureView.as_view(),
+        name="archivecapturefailure",
+    ),
 ]

@@ -29,6 +29,7 @@ REQUIRED_METADATA_FIELDS: tuple[str, ...] = (
     "request_path",
     "request_method",
     "source_ip",
+    "event_occurred_at",
     "event_occurred_at_status",
     "change_reference",
 )

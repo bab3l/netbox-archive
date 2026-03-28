@@ -2,7 +2,7 @@
 
 `netbox_archive` is a NetBox plugin intended to preserve a read-only history of deleted objects, including the object snapshot and any journal entries present at deletion time. This allows automation of Netbox entries whilst ensuring that important history is retained for possible compliance purposes.
 
-The current release is build against NetBox `4.1.11`.
+The current release is built against NetBox `4.1.11`.
 
 # Retention Settings
 
@@ -11,7 +11,7 @@ The current release is build against NetBox `4.1.11`.
 - `archive_delete_events` (default `true`): when `false`, object-delete events are not archived, are not recorded as `ArchiveCaptureFailure`, are not written to debug observation (`ArchiveObservedEvent`), and synthetic enqueue for models excluded from NetBox `event_rules` is skipped. Retention pruning inside `process_events` still runs for existing rows.
 - `archive_journal_entries` (default `true`): when `false`, each archived row stores an empty `journal_entries` list and pre-delete journal snapshot work is skipped.
 
-A retention window can be set through `retention_days`: archive retention window in days; `None` disables expiration/
+A retention window can be set through `retention_days` (days, or `None`). When `None`, `prune_archived_deletions` does not mark active records as pending disposal. Disposal commands can still process rows already in `pending-disposal`.
 
 Retention governance can also be applied through:
 
@@ -70,23 +70,55 @@ python manage.py report_archive_observed_events
 python manage.py report_archive_observed_events --format json --limit 10
 python manage.py reconcile_archived_deletions
 python manage.py reconcile_archived_deletions --days 7 --fail-on-unresolved
+python manage.py reconcile_archived_deletions --days 7 --objectchange
+python manage.py reconcile_archived_deletions --days 7 --objectchange --format json
+python manage.py reconcile_archived_deletions --days 7 --objectchange --fail-on-missing-archive
+python manage.py reconcile_archived_deletions --days 7 --objectchange --proximity-seconds 600
 ```
 
 - When `retention_cleanup_job_interval_minutes` is enabled, you can inspect the scheduled cleanup runs in NetBox under `Operations > Jobs`.
 - The recurring job appears as `Archive retention cleanup` in the core jobs list.
 - Archived deletion records now include tamper-evident hash fields and can be re-verified with `verify_archived_deletions`.
 - Archive capture failures are now persisted for skipped or failed delete events and summarized with `reconcile_archived_deletions`.
+- `reconcile_archived_deletions --objectchange --days N` correlates `core.ObjectChange` delete rows with archive rows (request_id match, then time proximity), reports missing archives, duplicate `(type,id)` archives, and archives without a matching changelog row; `--format json` emits machine-readable output. **Operator guide:** [docs/RECONCILIATION.md](docs/RECONCILIATION.md).
 - Cleanup now honors per-record legal holds and per-class retention windows when `retention_until` is present.
 - Expired records are marked pending disposal first; destruction requires explicit approval metadata and leaves a disposal ledger.
 - Disposal enforcement now requires distinct approver and operator identities to preserve separation of duties.
 - Verification now checks for missing required metadata, legal-hold disposal violations, expired active records, disposal entries missing approval data, and unresolved capture failures.
 - `report_archived_deletions` emits human-readable or JSON summaries by object type, retention class, actor, integrity status, hold status, and disposition.
 - Compliance dashboard and compliance summary API now require the dedicated `netbox_archive.verify_archiveddeletion` permission.
+- **Capture failure log:** read-only list and detail UI (`/plugins/netbox-archive/capture-failures/`) plus REST `GET /api/plugins/netbox_archive/archive-capture-failures/` (list and retrieve). Gated by **`netbox_archive.view_log_archivecapturefailure`** so operators can search and review historical `ArchiveCaptureFailure` rows without granting full archived-deletion evidence access. Compliance aggregates still require `verify_archiveddeletion`.
 - Archived deletions now define separate permissions for evidence viewing, verification, export, legal-hold management, and disposal approval.
 - Legal hold changes are auditable through `set_archived_deletion_legal_hold`, which records actor and reason for each hold action.
 - `export_archived_deletions` writes an evidence package containing JSON payloads, a CSV summary report, and a manifest with file hashes, record counts, and an overall package hash.
 - Archived deletions now capture provenance metadata including actor display name, request path, request method, source IP, event timestamp, and change reference, with explicit `unavailable` markers when the event pipeline does not supply them.
 - For local development, opt-in event observation can capture sanitized raw delete-event payload samples when `debug_capture_delete_events` is enabled, and `report_archive_observed_events` can be used to inspect the observed shapes.
+
+## Running tests
+
+Tests are Django tests under `netbox_archive.tests` and expect a NetBox app context (models, `utilities.testing`, etc.). From the **dev** Docker stack ([dev/README.md](dev/README.md)):
+
+```text
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py test netbox_archive.tests
+```
+
+The `netbox_archive/tests/__init__.py` package marker is required for `manage.py test netbox_archive.tests` discovery.
+
+## Project documentation
+
+| Document | Purpose |
+|----------|---------|
+| [docs/compliance-implementation-plan.md](docs/compliance-implementation-plan.md) | Compliance phases, status, acceptance vs code |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | **Operators:** verification, export, disposal, failures, prune, legal hold |
+| [docs/RECONCILIATION.md](docs/RECONCILIATION.md) | **Operators:** reconciliation and changelog correlation |
+| [docs/IMPLEMENTATION_GAPS.md](docs/IMPLEMENTATION_GAPS.md) | **Current state summary** and **ranked next implementation targets** |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | NetBox version strategy, backlog, decisions |
+| [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Repo boundaries, quality gates, success criteria |
+| [AGENTS.md](AGENTS.md) | Contributors and automation agents |
+
+## Known limitations and next work
+
+Archive behavior depends on NetBox emitting delete events; deletes outside that path (raw SQL, non-request contexts for some models, etc.) may not be archived. **Provenance** fields may be the literal marker `unavailable`—verification still treats required columns as present unless you add a stricter policy (backlog). **What to implement next:** [docs/IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked](docs/IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked).
 
 ## Development tooling
 
@@ -106,7 +138,7 @@ Install the Git hooks (commit and push):
 .venv\Scripts\python -m pre_commit install --hook-types pre-commit pre-push
 ```
 
-Agent-oriented onboarding and repo boundaries are in [AGENTS.md](AGENTS.md). Planning and roadmap: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md). To work with the sibling **netbox-archive-harness** repo in one editor window, open [netbox-archive.code-workspace](netbox-archive.code-workspace) (see [docs/MULTI_ROOT_WORKSPACE.md](docs/MULTI_ROOT_WORKSPACE.md)).
+Agent-oriented onboarding and repo boundaries are in [AGENTS.md](AGENTS.md). **Operators:** [docs/OPERATIONS.md](docs/OPERATIONS.md) (day-to-day controls), [docs/RECONCILIATION.md](docs/RECONCILIATION.md) (changelog vs archive). Planning, roadmap, and **prioritized implementation gaps**: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/IMPLEMENTATION_GAPS.md](docs/IMPLEMENTATION_GAPS.md). To work with the sibling **netbox-archive-harness** repo in one editor window, open [netbox-archive.code-workspace](netbox-archive.code-workspace) (see [docs/MULTI_ROOT_WORKSPACE.md](docs/MULTI_ROOT_WORKSPACE.md)).
 
 Run the full hook suite on demand:
 

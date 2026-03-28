@@ -15,6 +15,7 @@ from dcim.models import Site
 from netbox_archive.events import process_events
 from netbox_archive.jobs import ArchiveRetentionCleanupJob, schedule_retention_cleanup_job
 from netbox_archive.models import ArchivedDeletion
+from netbox_archive.retention import prune_archived_deletions
 from utilities.testing import APITestCase
 
 
@@ -199,6 +200,77 @@ class RetentionPolicyTest(APITestCase):
             }
         }
     )
+    def test_prune_archived_deletions_dry_run_leaves_active_disposition(self):
+        expired_archive = ArchivedDeletion.objects.create(
+            deleted_at=timezone.now() - timedelta(days=45),
+            object_type=self.site_type,
+            object_id="dry-prune-site",
+            object_repr="Dry Prune Site",
+            username="tester",
+            data={"name": "Dry Prune Site"},
+            snapshots={"prechange": {"name": "Dry Prune Site"}},
+            journal_entries=[],
+        )
+        result = prune_archived_deletions(dry_run=True)
+        self.assertTrue(result.dry_run)
+        self.assertGreaterEqual(result.expired_records, 1)
+        self.assertEqual(result.marked_records, 0)
+        expired_archive.refresh_from_db()
+        self.assertEqual(
+            expired_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
+        )
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "retention_days": 30,
+            }
+        }
+    )
+    def test_prune_command_dry_run_stdout_reports_would_mark(self):
+        ArchivedDeletion.objects.create(
+            deleted_at=timezone.now() - timedelta(days=45),
+            object_type=self.site_type,
+            object_id="dry-cmd-site",
+            object_repr="Dry Cmd Site",
+            username="tester",
+            data={"name": "Dry Cmd Site"},
+            snapshots={"prechange": {"name": "Dry Cmd Site"}},
+            journal_entries=[],
+        )
+        stdout = StringIO()
+        call_command("prune_archived_deletions", "--dry-run", stdout=stdout)
+        output = stdout.getvalue()
+        self.assertIn("Dry run:", output)
+        self.assertIn("would be marked pending disposal", output)
+        row = ArchivedDeletion.objects.get(object_id="dry-cmd-site")
+        self.assertEqual(row.retention_disposition, ArchivedDeletion.RetentionDisposition.ACTIVE)
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+            }
+        }
+    )
+    def test_prune_command_skips_when_retention_days_unconfigured(self):
+        stdout = StringIO()
+        call_command("prune_archived_deletions", stdout=stdout)
+        self.assertIn("Skipping: No retention period specified", stdout.getvalue())
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "retention_days": 30,
+            }
+        }
+    )
     def test_retention_cleanup_job_prunes_expired_archives(self):
         expired_archive = ArchivedDeletion.objects.create(
             deleted_at=timezone.now() - timedelta(days=31),
@@ -253,6 +325,54 @@ class RetentionPolicyTest(APITestCase):
         self.assertEqual(first_job.pk, second_job.pk)
         self.assertEqual(first_job.interval, 60)
         self.assertEqual(Job.objects.filter(name=ArchiveRetentionCleanupJob.name).count(), 1)
+
+    def test_schedule_retention_cleanup_job_replaces_job_when_interval_changes(self):
+        with override_settings(
+            PLUGINS_CONFIG={
+                "netbox_archive": {
+                    "archive_delete_events": True,
+                    "archive_journal_entries": True,
+                    "retention_days": 30,
+                    "retention_cleanup_job_interval_minutes": 60,
+                }
+            }
+        ):
+            first_job = schedule_retention_cleanup_job()
+        self.assertIsNotNone(first_job)
+        self.assertEqual(first_job.interval, 60)
+        first_pk = first_job.pk
+
+        with override_settings(
+            PLUGINS_CONFIG={
+                "netbox_archive": {
+                    "archive_delete_events": True,
+                    "archive_journal_entries": True,
+                    "retention_days": 30,
+                    "retention_cleanup_job_interval_minutes": 120,
+                }
+            }
+        ):
+            second_job = schedule_retention_cleanup_job()
+
+        self.assertIsNotNone(second_job)
+        self.assertEqual(second_job.interval, 120)
+        self.assertNotEqual(second_job.pk, first_pk)
+        self.assertEqual(Job.objects.filter(name=ArchiveRetentionCleanupJob.name).count(), 1)
+
+    def test_schedule_retention_cleanup_job_returns_none_without_retention_days(self):
+        with override_settings(
+            PLUGINS_CONFIG={
+                "netbox_archive": {
+                    "archive_delete_events": True,
+                    "archive_journal_entries": True,
+                    "retention_cleanup_job_interval_minutes": 45,
+                }
+            }
+        ):
+            scheduled = schedule_retention_cleanup_job()
+
+        self.assertIsNone(scheduled)
+        self.assertEqual(Job.objects.filter(name=ArchiveRetentionCleanupJob.name).count(), 0)
 
     @override_settings(
         PLUGINS_CONFIG={

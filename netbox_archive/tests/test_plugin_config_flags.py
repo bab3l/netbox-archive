@@ -101,3 +101,13 @@ class PluginConfigFlagsTest(APITestCase):
             object_id=1,
         )
         self.assertEqual(out, [])
+
+    @override_settings(PLUGINS_CONFIG={"netbox_archive": "not-a-dict"})
+    def test_non_dict_netbox_archive_config_uses_empty_mapping(self) -> None:
+        from netbox_archive.plugin_config import (
+            is_archive_delete_events_enabled,
+            is_archive_journal_entries_enabled,
+        )
+
+        self.assertTrue(is_archive_delete_events_enabled())
+        self.assertTrue(is_archive_journal_entries_enabled())

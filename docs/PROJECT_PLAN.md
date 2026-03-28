@@ -8,11 +8,12 @@ This plugin is **one control** among many (backups, IAM, SIEM, change management
 
 ## Current implementation snapshot
 
-Detailed phase status lives in [compliance-implementation-plan.md](./compliance-implementation-plan.md) (last updated 2026-03-22). In summary:
+Detailed phase status lives in [compliance-implementation-plan.md](./compliance-implementation-plan.md) (last updated **2026-03-29**). In summary:
 
-- Phases 1–5 and 7 are largely **complete** (integrity hashing, provenance, retention/legal hold, disposal ledger, capture failures, verification/reporting, export packages).
-- Phase 6 is **partial** (permissions and SoD; future interactive workflows may need more gates).
-- Phase 8 is **partial** (broad tests exist; E2E and provenance permutations continue).
+- Phases 2, 3, and 7 are **complete** for core deliverables. Phases 1, 4, 5, and 8 have **documented partials** (no hash chain, non-changelog reconciliation and reconciliation UI/API still open, provenance strictness, ongoing tests)—see the plan’s **Documentation vs code** table.
+- **Operator docs** — [OPERATIONS.md](./OPERATIONS.md) (verify, export, disposal, failures) and [RECONCILIATION.md](./RECONCILIATION.md) (changelog correlation). **Changelog reconciliation** is shipped (CLI + JSON); deeper reconciliation (UI, non-changelog sources) remains backlog.
+- Phase 6 is **partial** (permissions and SoD; governance actions remain CLI-first).
+- **What to build next:** [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked).
 
 ## Repository responsibilities
 
@@ -50,7 +51,7 @@ For significant behavior or compliance-impacting changes, prefer a short note in
 ## Success criteria (ongoing)
 
 1. **Correctness:** Archived payloads match NetBox delete-event semantics for supported types on the pinned release.
-2. **Integrity:** Verification commands detect tampering and chain/hash issues.
+2. **Integrity:** Verification commands detect tampering and per-row hash issues (optional hash chaining is not implemented today).
 3. **Governance:** Legal hold, retention class, and disposal approvals behave as documented; SoD preserved where enforced.
-4. **Operability:** Reports and exports are suitable for audit sampling and reconciliation.
+4. **Operability:** Reports and exports are suitable for audit sampling and reconciliation; operator guidance is in [OPERATIONS.md](./OPERATIONS.md) and [RECONCILIATION.md](./RECONCILIATION.md).
 5. **Maintainability:** Tests and types catch regressions; harness expands coverage without duplicating unit-test responsibilities.

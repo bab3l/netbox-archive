@@ -27,14 +27,14 @@ Aligned with [compliance-implementation-plan.md](./compliance-implementation-pla
 
 - **Phase 6 completion:** extend compliance permissions to any new interactive approval/export flows beyond CLI and summary surfaces.
 - **Phase 8 expansion:** more E2E coverage for export, dashboard, disposal × legal hold × export interactions; more provenance permutations from real `debug_capture_delete_events` samples.
-- **Documentation:** operator runbooks for verification, reconciliation, and evidence export in regulated contexts (keep factual; avoid over-claiming certification).
+- **Documentation:** operator pack in [OPERATIONS.md](./OPERATIONS.md) and [RECONCILIATION.md](./RECONCILIATION.md). See [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked) for ranked next **engineering** targets.
 
 ## Compliance and capture hardening backlog
 
 Items identified from gap review (capture reliability, retention evidence, and audit posture):
 
-- **Monitoring and runbooks:** operational response for unresolved `ArchiveCaptureFailure`, non-zero `verify_archived_deletions`, and export-before-dispose for long retention.
-- **Reconciliation v2:** extend beyond in-plugin counts—optional correlation with NetBox ObjectChange (or other sources), duplicate/missing heuristics as originally described in Phase 4 acceptance criteria.
+- **Monitoring and runbooks:** follow [OPERATIONS.md](./OPERATIONS.md) for verification, export-before-dispose, disposal, and failure triage; [RECONCILIATION.md](./RECONCILIATION.md) for changelog correlation.
+- **Reconciliation follow-ons:** **Done (CLI + docs):** `--objectchange` vs `core.ObjectChange`, JSON, fail flags, [RECONCILIATION.md](./RECONCILIATION.md). **Open:** UI/API surfacing, non-changelog correlation, extra heuristics.
 - **Provenance-aware verification:** treat literal `unavailable` provenance (or missing real actor/path/IP) as warnings or failures where policies require strong audit trail.
 - **Retention classification automation:** map object types, tags, or roles to `retention_class` instead of defaulting everything to `operational` unless the event supplies a class.
 - **Optional hash chaining:** implement `previous_record_hash` (per Phase 1 doc) if append-only ledger semantics are required beyond per-row SHA-256.
@@ -61,3 +61,5 @@ Cross-link harness design notes: `netbox-archive-harness/docs/manifest-runner-pl
 _Use this section for short dated decisions that affect agents and contributors._
 
 - **2026-03-28:** `PLUGINS_CONFIG["netbox_archive"]["archive_delete_events"]` and `["archive_journal_entries"]` gate delete archiving, debug observation, capture-failure recording for deletes, synthetic enqueue for event-rule exclusions, and journal capture respectively (see `README.md`).
+- **2026-03-28:** `reconcile_archived_deletions --objectchange --days N` adds `core.ObjectChange` delete correlation (see `netbox_archive/reconciliation.py`, `README.md`).
+- **2026-03-29:** `ArchiveCaptureFailure` read-only list/detail UI and REST `archive-capture-failures` are gated by `netbox_archive.view_log_archivecapturefailure` (see `docs/OPERATIONS.md`).

@@ -1,0 +1,13 @@
+{% extends 'generic/object_list.html' %}
+{% load i18n %}
+{% block content %}
+    <div class="alert alert-warning" role="alert">
+        <h4 class="alert-heading mb-2">{% trans "Sensitive diagnostic data" %}</h4>
+        <p class="mb-0">
+            {% trans "Row detail may include raw event payloads. Restrict the" %}
+            <code>view_log_archivecapturefailure</code>
+            {% trans "permission to trusted operators." %}
+        </p>
+    </div>
+    {{ block.super }}
+{% endblock %}

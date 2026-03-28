@@ -1,0 +1,72 @@
+{% extends 'generic/object.html' %}
+{% load i18n %}
+{% block content %}
+    <div class="alert alert-warning" role="alert">
+        <p class="mb-0">{% trans "Event payload may contain sensitive request or object data." %}</p>
+    </div>
+    <div class="card mt-3">
+        <div class="card-header">
+            <strong>{% trans "Capture failure" %}</strong>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">{% trans "ID" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.pk }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Created" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.created_at }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Last seen" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.last_seen_at }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Resolved" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.resolved_at|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Event type" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.event_type|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Failure reason" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.get_failure_reason_display }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Object type" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.object_type|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Type label" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.object_type_label|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Object ID" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.object_id|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Request ID" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.request_id|default:"—" }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Occurrences" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.occurrences }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Message" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.failure_message|default:"—" }}
+                </dd>
+            </dl>
+        </div>
+    </div>
+    <div class="card mt-3">
+        <div class="card-header">
+            <strong>{% trans "Event payload" %}</strong>
+        </div>
+        <div class="card-body">
+            <pre class="mb-0">{{ object.event_payload }}</pre>
+        </div>
+    </div>
+{% endblock %}

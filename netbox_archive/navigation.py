@@ -24,4 +24,17 @@ menu_items = (
             ),
         ),
     ),
+    PluginMenuItem(
+        link="plugins:netbox_archive:archivecapturefailure_list",
+        link_text="Capture failure log",
+        permissions=("netbox_archive.view_log_archivecapturefailure",),
+        buttons=(
+            PluginMenuButton(
+                link="plugins:netbox_archive:archivecapturefailure_list",
+                title="Capture failure log",
+                icon_class="mdi mdi-alert-circle-outline",
+                permissions=("netbox_archive.view_log_archivecapturefailure",),
+            ),
+        ),
+    ),
 )
