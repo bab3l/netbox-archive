@@ -81,3 +81,8 @@ module = [
   "django.utils.translation",
 ]
 ignore_missing_imports = true
+
+# NetBox-specific imports and models without stubs in this repo.
+[[tool.mypy.overrides]]
+module = "netbox_archive.signals"
+ignore_errors = true

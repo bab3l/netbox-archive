@@ -1,0 +1,25 @@
+{
+  "folders": [
+    {
+      "name": "netbox-archive (plugin)",
+      "path": "."
+    },
+    {
+      "name": "netbox-archive-harness",
+      "path": "../netbox-archive-harness"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/__pycache__": true,
+      "**/*.pyc": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "charliermarsh.ruff",
+      "ms-python.mypy-type-checker",
+      "monosans.djlint"
+    ]
+  }
+}

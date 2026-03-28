@@ -18,7 +18,7 @@ switch ($Task) {
         & $Python -m pip install -r (Join-Path $RepoRoot 'requirements-dev.txt')
     }
     'hooks-install' {
-        & $Python -m pre_commit install
+        & $Python -m pre_commit install --hook-types pre-commit pre-push
     }
     'hooks-run' {
         & $Python -m pre_commit run --all-files

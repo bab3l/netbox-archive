@@ -72,13 +72,24 @@ class RetentionPolicyTest(APITestCase):
             ]
         )
 
-        self.assertFalse(ArchivedDeletion.objects.filter(pk=expired_archive.pk).exists())
-        self.assertTrue(ArchivedDeletion.objects.filter(pk=retained_archive.pk).exists())
-        self.assertTrue(
-            ArchivedDeletion.objects.filter(
-                object_type=self.site_type,
-                object_id="9999",
-            ).exists()
+        expired_archive.refresh_from_db()
+        retained_archive.refresh_from_db()
+        self.assertEqual(
+            expired_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL,
+        )
+        self.assertIsNotNone(expired_archive.disposal_eligible_at)
+        self.assertEqual(
+            retained_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
+        )
+        new_archive = ArchivedDeletion.objects.get(
+            object_type=self.site_type,
+            object_id="9999",
+        )
+        self.assertEqual(
+            new_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
         )
 
     @override_settings(
@@ -167,9 +178,17 @@ class RetentionPolicyTest(APITestCase):
 
         call_command("prune_archived_deletions", stdout=stdout)
 
-        self.assertFalse(ArchivedDeletion.objects.filter(pk=expired_archive.pk).exists())
-        self.assertTrue(ArchivedDeletion.objects.filter(pk=retained_archive.pk).exists())
-        self.assertIn("Deleted 1 archived deletion record(s).", stdout.getvalue())
+        expired_archive.refresh_from_db()
+        retained_archive.refresh_from_db()
+        self.assertEqual(
+            expired_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL,
+        )
+        self.assertEqual(
+            retained_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
+        )
+        self.assertIn("Marked 1 archived deletion record(s) pending disposal.", stdout.getvalue())
 
     @override_settings(
         PLUGINS_CONFIG={
@@ -205,8 +224,16 @@ class RetentionPolicyTest(APITestCase):
         job = ArchiveRetentionCleanupJob.enqueue(immediate=True)
 
         self.assertEqual(job.name, ArchiveRetentionCleanupJob.name)
-        self.assertFalse(ArchivedDeletion.objects.filter(pk=expired_archive.pk).exists())
-        self.assertTrue(ArchivedDeletion.objects.filter(pk=retained_archive.pk).exists())
+        expired_archive.refresh_from_db()
+        retained_archive.refresh_from_db()
+        self.assertEqual(
+            expired_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL,
+        )
+        self.assertEqual(
+            retained_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
+        )
 
     @override_settings(
         PLUGINS_CONFIG={
@@ -247,3 +274,102 @@ class RetentionPolicyTest(APITestCase):
             "Ignoring invalid retention_cleanup_job_interval_minutes setting",
             captured_logs.output[0],
         )
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "retention_days": 30,
+            }
+        }
+    )
+    def test_process_events_does_not_prune_legal_hold_records(self):
+        held_archive = ArchivedDeletion.objects.create(
+            deleted_at=timezone.now() - timedelta(days=90),
+            object_type=self.site_type,
+            object_id="held-site",
+            object_repr="Held Site",
+            username="tester",
+            data={"name": "Held Site"},
+            snapshots={"prechange": {"name": "Held Site"}},
+            journal_entries=[],
+            legal_hold=True,
+            legal_hold_reason="audit in progress",
+        )
+
+        process_events([])
+
+        held_archive.refresh_from_db()
+        self.assertEqual(
+            held_archive.retention_disposition,
+            ArchivedDeletion.RetentionDisposition.ACTIVE,
+        )
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "retention_days": 30,
+                "retention_class_days": {
+                    "financial-control": 365,
+                    "operational": 7,
+                },
+            }
+        }
+    )
+    def test_process_events_applies_retention_class_specific_retention_until(self):
+        process_events(
+            [
+                {
+                    "event_type": OBJECT_DELETED,
+                    "object_type": self.site_type,
+                    "object_id": 2001,
+                    "object_repr": "Financial Control Site",
+                    "username": self.user.username,
+                    "data": {"name": "Financial Control Site"},
+                    "snapshots": {"prechange": {"name": "Financial Control Site"}},
+                    "retention_class": ArchivedDeletion.RetentionClass.FINANCIAL_CONTROL,
+                }
+            ]
+        )
+
+        archived_deletion = ArchivedDeletion.objects.get(object_id="2001")
+        self.assertEqual(
+            archived_deletion.retention_class,
+            ArchivedDeletion.RetentionClass.FINANCIAL_CONTROL,
+        )
+        self.assertIsNotNone(archived_deletion.retention_until)
+        self.assertEqual(
+            (archived_deletion.retention_until - archived_deletion.deleted_at).days,
+            365,
+        )
+
+    @override_settings(
+        PLUGINS_CONFIG={
+            "netbox_archive": {
+                "archive_delete_events": True,
+                "archive_journal_entries": True,
+                "retention_days": 30,
+            }
+        }
+    )
+    def test_management_command_reports_held_records(self):
+        ArchivedDeletion.objects.create(
+            deleted_at=timezone.now() - timedelta(days=45),
+            object_type=self.site_type,
+            object_id="held-command-site",
+            object_repr="Held Command Site",
+            username="tester",
+            data={"name": "Held Command Site"},
+            snapshots={"prechange": {"name": "Held Command Site"}},
+            journal_entries=[],
+            legal_hold=True,
+            legal_hold_reason="open investigation",
+        )
+        stdout = StringIO()
+
+        call_command("prune_archived_deletions", stdout=stdout)
+
+        self.assertIn("Legal hold records skipped: 1", stdout.getvalue())

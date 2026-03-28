@@ -14,7 +14,8 @@ from circuits.models import (
 from dcim.models import ConsolePortTemplate, DeviceType, Manufacturer, Site
 from extras.models import JournalEntry
 from netbox_archive.models import ArchivedDeletion
-from netbox_archive.tests.helpers import REPRESENTATIVE_DELETE_TARGETS, create_journal_entry
+from netbox_archive.tests.delete_targets_registry import REPRESENTATIVE_DELETE_TARGETS
+from netbox_archive.tests.helpers import create_journal_entry
 from tenancy.models import Tenant
 from utilities.testing import APITestCase
 

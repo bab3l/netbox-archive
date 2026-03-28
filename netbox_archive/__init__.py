@@ -20,7 +20,10 @@ class NetBoxArchiveConfig(PluginConfig):
         "archive_delete_events": True,
         "archive_journal_entries": True,
         "retention_days": None,
+        "retention_class_days": {},
         "retention_cleanup_job_interval_minutes": None,
+        "debug_capture_delete_events": False,
+        "debug_capture_delete_events_max_records": 100,
     }
     events_pipeline = [
         "netbox_archive.events.process_events",

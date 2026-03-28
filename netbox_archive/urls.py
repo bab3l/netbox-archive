@@ -6,6 +6,11 @@ app_name = "netbox_archive"
 
 urlpatterns = [
     path(
+        "compliance/",
+        views.ComplianceDashboardView.as_view(),
+        name="compliance_dashboard",
+    ),
+    path(
         "archived-deletions/",
         views.ArchivedDeletionListView.as_view(),
         name="archiveddeletion_list",

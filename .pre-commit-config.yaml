@@ -1,5 +1,6 @@
 default_install_hook_types:
   - pre-commit
+  - pre-push
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -92,3 +93,61 @@ repos:
         pass_filenames: false
         stages:
           - manual
+
+      - id: ruff-check-pre-push
+        name: ruff check (full tree, pre-push)
+        entry: ruff check --no-cache netbox_archive dev
+        language: python
+        additional_dependencies:
+          - ruff==0.15.7
+        pass_filenames: false
+        stages:
+          - pre-push
+
+      - id: ruff-format-pre-push
+        name: ruff format (full tree, pre-push)
+        entry: ruff format --check --no-cache netbox_archive dev
+        language: python
+        additional_dependencies:
+          - ruff==0.15.7
+        pass_filenames: false
+        stages:
+          - pre-push
+
+      - id: mypy-pre-push
+        name: mypy (pre-push)
+        entry: python dev/scripts/run_mypy.py --config-file pyproject.toml
+        language: python
+        additional_dependencies:
+          - Django==5.2.12
+          - django-stubs==5.2.9
+          - django-tables2==2.8.0
+          - djangorestframework==3.16.1
+          - djangorestframework-stubs==3.16.8
+          - mypy==1.19.1
+        pass_filenames: false
+        stages:
+          - pre-push
+
+      - id: bandit-pre-push
+        name: bandit (pre-push)
+        entry: bandit -c pyproject.toml -r netbox_archive -x netbox_archive/tests,netbox_archive/migrations,dev,.venv
+        language: python
+        additional_dependencies:
+          - bandit[toml]==1.9.4
+        pass_filenames: false
+        stages:
+          - pre-push
+
+      - id: detect-secrets-pre-push
+        name: detect-secrets (full tree, pre-push)
+        entry: detect-secrets-hook
+        language: python
+        additional_dependencies:
+          - detect-secrets==1.5.0
+        args:
+          - --baseline
+          - .secrets.baseline
+        pass_filenames: false
+        stages:
+          - pre-push

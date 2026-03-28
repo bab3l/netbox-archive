@@ -6,11 +6,14 @@ from typing import Any, cast
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
-from django.utils.functional import Promise
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.utils.functional import Promise
 from extras.models import JournalEntry
 
 from .models import ArchivedDeletion
+from .plugin_config import is_archive_journal_entries_enabled
+from .retention import get_retention_until
 from .state import pop_cached_journal_entries
 
 
@@ -21,19 +24,38 @@ def build_archive_record(*, event: dict[str, Any], content_type: ContentType) ->
     deleted_object = event.get("object")
     request = event.get("request")
     user = event.get("user")
+    retention_class = _extract_retention_class(event)
+    deleted_at = timezone.now()
+    event_occurred_at = _extract_event_occurred_at(event)
 
     return ArchivedDeletion(
-        deleted_at=timezone.now(),
+        deleted_at=deleted_at,
         object_type=content_type,
         object_id=str(object_id),
         object_repr=str(event.get("object_repr") or data.get("display") or str(object_id)),
         request_id=getattr(request, "id", None) or event.get("request_id"),
         username=getattr(user, "username", None) or event.get("username") or "",
         user_id=getattr(user, "pk", None),
+        actor_display_name=_extract_actor_display_name(user=user, event=event),
+        request_path=_extract_request_path(request=request, event=event),
+        request_method=_extract_request_method(request=request, event=event),
+        source_ip=_extract_source_ip(request=request, event=event),
+        event_occurred_at=event_occurred_at,
+        event_occurred_at_status=(
+            ArchivedDeletion.ProvenanceAvailability.PRESENT
+            if event_occurred_at is not None
+            else ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+        ),
+        change_reference=_extract_change_reference(event=event, data=data, snapshots=snapshots),
         changelog_message=_extract_message(event=event, snapshots=snapshots),
         source="event_pipeline",
         data=data,
         snapshots=snapshots,
+        retention_class=retention_class,
+        retention_until=get_retention_until(
+            deleted_at=deleted_at,
+            retention_class=retention_class,
+        ),
         journal_entries=get_serialized_journal_entries(
             deleted_object=deleted_object,
             content_type=content_type,
@@ -48,6 +70,9 @@ def get_serialized_journal_entries(
     content_type: ContentType,
     object_id: int | str,
 ) -> list[dict[str, Any]]:
+    if not is_archive_journal_entries_enabled():
+        return []
+
     serialized_entries = getattr(deleted_object, "_netbox_archive_journal_entries", None)
     if serialized_entries is not None:
         return cast(list[dict[str, Any]], make_json_safe(list(serialized_entries)))
@@ -117,3 +142,97 @@ def make_json_safe(value: Any) -> Any:
         return [make_json_safe(item) for item in value]
 
     return str(value)
+
+
+def _extract_retention_class(event: dict[str, Any]) -> str:
+    retention_class = event.get("retention_class")
+    if isinstance(retention_class, str) and retention_class:
+        return retention_class
+    return ArchivedDeletion.RetentionClass.OPERATIONAL
+
+
+def _extract_actor_display_name(*, user: Any, event: dict[str, Any]) -> str:
+    if user is not None:
+        get_full_name = getattr(user, "get_full_name", None)
+        if callable(get_full_name):
+            full_name = str(get_full_name() or "").strip()
+            if full_name:
+                return full_name
+    for key in ("user_display_name", "actor_display_name", "full_name", "username"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+
+
+def _extract_request_path(*, request: Any, event: dict[str, Any]) -> str:
+    get_full_path = getattr(request, "get_full_path", None)
+    if callable(get_full_path):
+        path = str(get_full_path() or "").strip()
+        if path:
+            return path
+    for attribute in ("path", "path_info"):
+        value = getattr(request, attribute, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    for key in ("request_path", "path"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+
+
+def _extract_request_method(*, request: Any, event: dict[str, Any]) -> str:
+    value = getattr(request, "method", None) or event.get("request_method") or event.get("method")
+    if isinstance(value, str) and value.strip():
+        return value.strip().upper()
+    return ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+
+
+def _extract_source_ip(*, request: Any, event: dict[str, Any]) -> str:
+    request_meta = getattr(request, "META", None)
+    if isinstance(request_meta, dict):
+        forwarded_for = request_meta.get("HTTP_X_FORWARDED_FOR")
+        if isinstance(forwarded_for, str) and forwarded_for.strip():
+            return forwarded_for.split(",", maxsplit=1)[0].strip()
+        remote_addr = request_meta.get("REMOTE_ADDR")
+        if isinstance(remote_addr, str) and remote_addr.strip():
+            return remote_addr.strip()
+    for key in ("source_ip", "remote_addr", "client_ip"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+
+
+def _extract_event_occurred_at(event: dict[str, Any]) -> datetime | None:
+    for key in ("event_occurred_at", "occurred_at", "timestamp", "created"):
+        value = event.get(key)
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, str):
+            parsed = parse_datetime(value)
+            if parsed is not None:
+                return parsed
+    return None
+
+
+def _extract_change_reference(
+    *,
+    event: dict[str, Any],
+    data: dict[str, Any],
+    snapshots: dict[str, Any],
+) -> str:
+    candidate_keys = ("change_reference", "ticket", "ticket_id", "change_ticket", "change_id")
+    for key in candidate_keys:
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    for source in (data, snapshots.get("prechange") if isinstance(snapshots, dict) else None):
+        if not isinstance(source, dict):
+            continue
+        for key in ("_change_reference", "change_reference", "ticket", "ticket_id"):
+            value = source.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE

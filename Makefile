@@ -7,7 +7,7 @@ dev-install:
 	$(PYTHON) -m pip install -r requirements-dev.txt
 
 hooks-install:
-	$(PRE_COMMIT) install
+	$(PRE_COMMIT) install --hook-types pre-commit pre-push
 
 hooks-run:
 	$(PRE_COMMIT) run --all-files

@@ -16,10 +16,10 @@ from ipam.models import (
     VLANGroup,
     VRF,
 )
+from netaddr import IPNetwork
 
 from netbox_archive.tests.helpers import (
     DeleteTarget,
-    IPNetwork,
     combine_dependencies,
     create_factory,
     dependent_factory,

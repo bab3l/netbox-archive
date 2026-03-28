@@ -1,0 +1,76 @@
+{% extends 'base/layout.html' %}
+{% load i18n %}
+{% block content %}
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{% trans "Archived Records Checked" %}</h5>
+                    <p class="display-6 mb-0">{{ verification_summary.archived_records_checked }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{% trans "Verification Findings" %}</h5>
+                    <p class="display-6 mb-0">{{ verification_summary.failure_count }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{% trans "Pending Disposal" %}</h5>
+                    <p class="display-6 mb-0">{{ pending_disposal_count }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{% trans "Unresolved Failures" %}</h5>
+                    <p class="display-6 mb-0">{{ archive_report.unresolved_capture_failures }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header">{% trans "Verification Summary" %}</div>
+        <div class="card-body">
+            <ul class="mb-0">
+                <li>{% trans "Archive failures" %}: {{ verification_summary.archived_record_failures }}</li>
+                <li>{% trans "Disposal failures" %}: {{ verification_summary.disposal_record_failures }}</li>
+                <li>
+                    {% trans "Unresolved capture failures" %}: {{ verification_summary.unresolved_capture_failures }}
+                </li>
+            </ul>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header">{% trans "Recent Findings" %}</div>
+        <div class="card-body">
+            {% if recent_findings %}
+                <ul class="mb-0">
+                    {% for finding in recent_findings %}
+                        <li>
+                            <strong>{{ finding.code }}</strong>: {{ finding.message }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="mb-0">{% trans "No verification findings detected." %}</p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">{% trans "Archive Totals" %}</div>
+        <div class="card-body">
+            <ul class="mb-0">
+                <li>{% trans "Archived deletions" %}: {{ archive_report.archived_deletions_total }}</li>
+                <li>{% trans "Disposed archived deletions" %}: {{ archive_report.disposals_total }}</li>
+                <li>{% trans "Capture failures" %}: {{ archive_report.capture_failures_total }}</li>
+            </ul>
+        </div>
+    </div>
+{% endblock %}

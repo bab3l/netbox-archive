@@ -34,15 +34,22 @@ class Command(BaseCommand):
 
         self.stdout.write(f"Retention period: {result.retention_days} day(s)")
         self.stdout.write(f"Cut-off time: {result.cutoff}")
+        if result.held_records:
+            self.stdout.write(f"Legal hold records skipped: {result.held_records}")
+        if result.pending_records:
+            self.stdout.write(f"Pending disposal records: {result.pending_records}")
 
         if result.dry_run:
             self.stdout.write(
-                f"Dry run: {result.expired_records} archived deletion record(s) would be deleted."
+                "Dry run: "
+                f"{result.expired_records} archived deletion record(s) would be marked pending disposal."
             )
             return
 
-        if result.deleted_records:
-            self.stdout.write(f"Deleted {result.deleted_records} archived deletion record(s).")
+        if result.marked_records:
+            self.stdout.write(
+                f"Marked {result.marked_records} archived deletion record(s) pending disposal."
+            )
             return
 
         self.stdout.write("No expired archived deletion records found.")
