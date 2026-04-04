@@ -8,11 +8,13 @@ from io import StringIO
 from django.core.management import call_command, CommandError
 from django.utils import timezone
 
+from netbox_archive.models import ArchiveReconciliationRun
 from netbox_archive.reconciliation import (
     ArchivedDeletionSnapshot,
     ObjectChangeDeleteSnapshot,
     ObjectChangeReconciliationResult,
     analyze_objectchange_vs_archives,
+    get_latest_reconciliation_run_payload,
 )
 from utilities.testing import APITestCase
 
@@ -195,7 +197,7 @@ class ObjectChangeReconciliationResultDictTest(APITestCase):
 class ReconcileCommandTest(APITestCase):
     def test_objectchange_requires_days(self) -> None:
         with self.assertRaisesMessage(CommandError, "--objectchange requires --days"):
-            call_command("reconcile_archived_deletions", "--objectchange")
+            call_command("reconcile_archived_deletions", "--objectchange", "--no-persist")
 
     def test_json_output_includes_objectchange_section(self) -> None:
         stdout = StringIO()
@@ -206,6 +208,7 @@ class ReconcileCommandTest(APITestCase):
             "--objectchange",
             "--format",
             "json",
+            "--no-persist",
             stdout=stdout,
         )
         payload = json.loads(stdout.getvalue())
@@ -216,9 +219,35 @@ class ReconcileCommandTest(APITestCase):
 
     def test_text_output_includes_reconciliation_headings(self) -> None:
         stdout = StringIO()
-        call_command("reconcile_archived_deletions", "--days", "1", stdout=stdout)
+        call_command("reconcile_archived_deletions", "--days", "1", "--no-persist", stdout=stdout)
         output = stdout.getvalue()
         self.assertIn("Reconciling the last 1 day(s).", output)
         self.assertIn("Archived deletions:", output)
         self.assertIn("Capture failures:", output)
         self.assertIn("Unresolved capture failures:", output)
+
+    def test_command_persists_summary_for_api_and_ui(self) -> None:
+        before = ArchiveReconciliationRun.objects.count()
+        stdout = StringIO()
+        call_command(
+            "reconcile_archived_deletions",
+            "--days",
+            "1",
+            "--objectchange",
+            "--format",
+            "json",
+            stdout=stdout,
+        )
+        self.assertEqual(ArchiveReconciliationRun.objects.count(), before + 1)
+        cli_payload = json.loads(stdout.getvalue())
+        api_payload = get_latest_reconciliation_run_payload()
+        self.assertIsNotNone(api_payload)
+        assert api_payload is not None
+        self.assertEqual(api_payload["summary"], cli_payload)
+        self.assertIn("archived_deletion_count", api_payload["summary"])
+        self.assertIn("objectchange_reconciliation", api_payload["summary"])
+
+    def test_no_persist_skips_database_row(self) -> None:
+        before = ArchiveReconciliationRun.objects.count()
+        call_command("reconcile_archived_deletions", "--days", "1", "--no-persist")
+        self.assertEqual(ArchiveReconciliationRun.objects.count(), before)

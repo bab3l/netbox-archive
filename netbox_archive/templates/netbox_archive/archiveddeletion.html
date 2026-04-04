@@ -1,24 +1,25 @@
 {% extends 'generic/object.html' %}
+{% load i18n %}
 {% block content %}
     <div class="card">
         <div class="card-header">
-            <strong>Archived deletion</strong>
+            <strong>{% trans "Archived deletion" %}</strong>
         </div>
         <div class="card-body">
             <dl class="row mb-0">
-                <dt class="col-sm-3">Deleted</dt>
+                <dt class="col-sm-3">{% trans "Deleted" %}</dt>
                 <dd class="col-sm-9">
                     {{ object.deleted_at }}
                 </dd>
-                <dt class="col-sm-3">Type</dt>
+                <dt class="col-sm-3">{% trans "Type" %}</dt>
                 <dd class="col-sm-9">
                     {{ object.object_type }}
                 </dd>
-                <dt class="col-sm-3">Object</dt>
+                <dt class="col-sm-3">{% trans "Object" %}</dt>
                 <dd class="col-sm-9">
                     {{ object.object_repr }}
                 </dd>
-                <dt class="col-sm-3">Username</dt>
+                <dt class="col-sm-3">{% trans "Username" %}</dt>
                 <dd class="col-sm-9">
                     {{ object.username|default:'-' }}
                 </dd>
@@ -27,7 +28,166 @@
     </div>
     <div class="card mt-3">
         <div class="card-header">
-            <strong>Archive payload</strong>
+            <strong>{% trans "Retention and governance" %}</strong>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">{% trans "Retention class" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.get_retention_class_display }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Retention disposition" %}</dt>
+                <dd class="col-sm-9">
+                    {{ object.get_retention_disposition_display }}
+                </dd>
+                <dt class="col-sm-3">{% trans "Legal hold" %}</dt>
+                <dd class="col-sm-9">
+                    {% if object.legal_hold %}
+                        {% trans "Yes" %}
+                    {% else %}
+                        {% trans "No" %}
+                    {% endif %}
+                </dd>
+                {% if object.legal_hold_reason %}
+                    <dt class="col-sm-3">{% trans "Legal hold reason" %}</dt>
+                    <dd class="col-sm-9">
+                        {{ object.legal_hold_reason }}
+                    </dd>
+                {% endif %}
+                {% if object.retention_until %}
+                    <dt class="col-sm-3">{% trans "Retention until" %}</dt>
+                    <dd class="col-sm-9">
+                        {{ object.retention_until }}
+                    </dd>
+                {% endif %}
+            </dl>
+        </div>
+    </div>
+    {% if perms.netbox_archive.manage_legal_hold_archiveddeletion %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <strong>{% trans "Legal hold" %}</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    {% trans "Changes are audited. The signed-in user is recorded as the actor." %}
+                </p>
+                <form method="post"
+                      action="{% url 'plugins:netbox_archive:archiveddeletion_legal_hold' pk=object.pk %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">{% trans "Action" %}</label>
+                        <div>
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="action"
+                                       id="legal_hold_apply"
+                                       value="hold"
+                                       {% if not object.legal_hold %}checked{% endif %} />
+                                <label class="form-check-label" for="legal_hold_apply">{% trans "Apply legal hold" %}</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="action"
+                                       id="legal_hold_release"
+                                       value="release"
+                                       {% if object.legal_hold %}checked{% endif %} />
+                                <label class="form-check-label" for="legal_hold_release">{% trans "Release legal hold" %}</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="legal_hold_reason">{% trans "Reason" %}</label>
+                        <textarea class="form-control"
+                                  id="legal_hold_reason"
+                                  name="reason"
+                                  rows="3"
+                                  required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">{% trans "Submit" %}</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+    {% if perms.netbox_archive.approve_disposal_archiveddeletion and perms.netbox_archive.delete_archiveddeletion %}
+        {% if object.retention_disposition == 'pending-disposal' and not object.legal_hold %}
+            <div class="card mt-3">
+                <div class="card-header">
+                    <strong>{% trans "Dispose (pending record)" %}</strong>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        {% trans "Approver and operator identities must differ (separation of duties). Use dry run to verify scope before executing." %}
+                    </p>
+                    <form method="post"
+                          action="{% url 'plugins:netbox_archive:archiveddeletion_dispose' pk=object.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label" for="dispose_approved_by">{% trans "Approver identity" %}</label>
+                            <input class="form-control"
+                                   type="text"
+                                   id="dispose_approved_by"
+                                   name="approved_by"
+                                   maxlength="150"
+                                   required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="dispose_disposed_by">{% trans "Operator identity" %}</label>
+                            <input class="form-control"
+                                   type="text"
+                                   id="dispose_disposed_by"
+                                   name="disposed_by"
+                                   maxlength="150"
+                                   required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="dispose_reason">{% trans "Disposal reason" %}</label>
+                            <textarea class="form-control"
+                                      id="dispose_reason"
+                                      name="reason"
+                                      rows="3"
+                                      required></textarea>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="dispose_dry_run"
+                                   name="dry_run" />
+                            <label class="form-check-label" for="dispose_dry_run">
+                                {% trans "Dry run (report only, do not dispose)" %}
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-danger">{% trans "Submit" %}</button>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+    {% if perms.netbox_archive.export_archiveddeletion %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <strong>{% trans "Evidence export" %}</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-2">
+                    {% trans "Scoped ZIP for this archive row (and related ledger rows)." %}
+                </p>
+                <a class="btn btn-outline-primary me-2"
+                   href="{% url 'plugins:netbox_archive:archiveddeletion_export_zip' pk=object.pk %}">
+                    {% trans "Download this record" %}
+                </a>
+                <a class="btn btn-outline-secondary"
+                   href="{% url 'plugins:netbox_archive:archiveddeletion_export_zip' pk=object.pk %}?days=30">
+                    {% trans "Intersect last 30 days" %}
+                </a>
+            </div>
+        </div>
+    {% endif %}
+    <div class="card mt-3">
+        <div class="card-header">
+            <strong>{% trans "Archive payload" %}</strong>
         </div>
         <div class="card-body">
             <pre class="mb-0">{{ object.data }}</pre>

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -14,6 +16,7 @@ from dcim.models import Site
 from netbox_archive.export import _calculate_package_hash
 from netbox_archive.export import _hash_file
 from netbox_archive.export import export_archived_deletions_package
+from netbox_archive.export import export_archived_deletions_zip
 from netbox_archive.models import ArchiveCaptureFailure
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchivedDeletionDisposal
@@ -253,6 +256,62 @@ class ArchivedDeletionExportTest(APITestCase):
                 export_archived_deletions_package(output_dir=file_path)
         finally:
             Path(file_path).unlink(missing_ok=True)
+
+    def test_export_archived_deletions_package_filters_by_record_pks(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="scope-a",
+            object_repr="Scope A",
+            username="u",
+            data={},
+            snapshots={"prechange": {}},
+            journal_entries=[],
+        )
+        keep = ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="scope-keep",
+            object_repr="Scope Keep",
+            username="u",
+            data={},
+            snapshots={"prechange": {}},
+            journal_entries=[],
+        )
+        ArchiveCaptureFailure.objects.create(
+            object_type_label="dcim.site",
+            object_id="unrelated-failure",
+            failure_reason=ArchiveCaptureFailure.FailureReason.INCOMPLETE_IDENTITY,
+            failure_message="x",
+        )
+        with TemporaryDirectory() as export_dir:
+            export_archived_deletions_package(output_dir=export_dir, record_pks=[keep.pk])
+            with open(f"{export_dir}/archived_deletions.json", encoding="utf-8") as export_file:
+                archived_payload = json.load(export_file)
+            with open(
+                f"{export_dir}/archive_capture_failures.json", encoding="utf-8"
+            ) as export_file:
+                capture_payload = json.load(export_file)
+            with open(f"{export_dir}/manifest.json", encoding="utf-8") as export_file:
+                manifest = json.load(export_file)
+        self.assertEqual(len(archived_payload), 1)
+        self.assertEqual(archived_payload[0]["object_id"], "scope-keep")
+        self.assertEqual(capture_payload, [])
+        self.assertEqual(manifest["filters"]["record_pks"], [keep.pk])
+
+    def test_export_archived_deletions_zip_contains_expected_files(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="zip-site",
+            object_repr="Zip Site",
+            username="u",
+            data={},
+            snapshots={"prechange": {}},
+            journal_entries=[],
+        )
+        z = export_archived_deletions_zip()
+        with zipfile.ZipFile(io.BytesIO(z.data)) as zf:
+            names = set(zf.namelist())
+        self.assertTrue(names.issuperset({"manifest.json", "archived_deletions.json"}))
+        self.assertTrue(z.filename.endswith(".zip"))
 
     @staticmethod
     def _build_path(export_dir: str, filename: str):

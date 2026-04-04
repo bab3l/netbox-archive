@@ -1,6 +1,14 @@
 {% extends 'generic/object_list.html' %}
+{% load buttons %}
 {% load i18n %}
 {% block content %}
+    <div class="alert alert-secondary" role="alert">
+        <h4 class="alert-heading mb-2">{% trans "Governance in NetBox" %}</h4>
+        <p class="mb-0">
+            {% trans "Use the buttons below the table to run bulk legal hold or bulk disposal on selected rows (same permissions as single-row actions)." %}
+            {% trans "Per-record evidence export remains on each detail page; full-package export is on the compliance dashboard." %}
+        </p>
+    </div>
     <div class="alert alert-info" role="alert">
         <h4 class="alert-heading mb-2">{% trans "Retention cleanup" %}</h4>
         <p class="mb-1">
@@ -13,4 +21,24 @@
         </p>
     </div>
     {{ block.super }}
+{% endblock %}
+{% block bulk_buttons %}
+    {% if 'bulk_edit' in actions %}
+        {% bulk_edit_button model query_params=request.GET %}
+    {% endif %}
+    {% if 'bulk_delete' in actions %}
+        {% bulk_delete_button model query_params=request.GET %}
+    {% endif %}
+    {% if 'bulk_legal_hold' in actions %}
+        <button type="submit"
+                class="btn btn-sm btn-outline-warning"
+                formaction="{% url 'plugins:netbox_archive:archiveddeletion_bulk_legal_hold' %}"
+                formmethod="post">{% trans "Bulk legal hold" %}</button>
+    {% endif %}
+    {% if 'bulk_dispose' in actions %}
+        <button type="submit"
+                class="btn btn-sm btn-outline-danger"
+                formaction="{% url 'plugins:netbox_archive:archiveddeletion_bulk_dispose' %}"
+                formmethod="post">{% trans "Bulk disposal" %}</button>
+    {% endif %}
 {% endblock %}

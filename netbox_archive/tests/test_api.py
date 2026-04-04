@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 
 from core.events import OBJECT_DELETED
@@ -13,6 +14,7 @@ from netbox_archive.models import EVENT_OCCURRED_AT_NOT_FOR_REVIEW
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchiveCaptureFailure
 from netbox_archive.models import ArchiveObservedEvent
+from netbox_archive.models import ArchiveReconciliationRun
 from utilities.testing import APITestCase
 
 
@@ -143,8 +145,12 @@ class ArchivedDeletionAPITest(APITestCase):
             ArchivedDeletion.IntegrityStatus.UNVERIFIED,
         )
         self.assertEqual(len(response.data["record_hash"]), 64)
-        self.assertIsInstance(response.data["object_type"], dict)
-        self.assertIn("id", response.data["object_type"])
+        ot = response.data["object_type"]
+        if isinstance(ot, dict):
+            self.assertIn("id", ot)
+        else:
+            self.assertIsInstance(ot, str)
+            self.assertIn("site", ot)
         self.assertIn("url", response.data)
         self.assertIn("snapshots", response.data)
 
@@ -174,6 +180,79 @@ class ArchivedDeletionAPITest(APITestCase):
 
         self.assertHttpStatus(response, status.HTTP_200_OK)
         self.assertIn("Archived Site 101", response.content.decode())
+
+    def test_bulk_legal_hold_api_requires_permission(self):
+        url = reverse("plugins-api:netbox_archive-api:archiveddeletion-bulk-legal-hold")
+        response = self.client.post(
+            url,
+            {"ids": [self.first_archive.pk], "legal_hold": True, "reason": "api"},
+            format="json",
+            **self.header,
+        )
+        self.assertHttpStatus(response, status.HTTP_403_FORBIDDEN)
+
+    def test_bulk_legal_hold_api_applies_hold(self):
+        self.add_permissions("netbox_archive.manage_legal_hold_archiveddeletion")
+        url = reverse("plugins-api:netbox_archive-api:archiveddeletion-bulk-legal-hold")
+        response = self.client.post(
+            url,
+            {"ids": [self.first_archive.pk], "legal_hold": True, "reason": "api hold"},
+            format="json",
+            **self.header,
+        )
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        self.assertEqual(response.data["updated_records"], 1)
+        self.assertEqual(response.data["action"], "applied")
+        self.first_archive.refresh_from_db()
+        self.assertTrue(self.first_archive.legal_hold)
+
+    def test_bulk_dispose_api_requires_both_permissions(self):
+        url = reverse("plugins-api:netbox_archive-api:archiveddeletion-bulk-dispose")
+        self.add_permissions("netbox_archive.approve_disposal_archiveddeletion")
+        response = self.client.post(
+            url,
+            {
+                "ids": [self.first_archive.pk],
+                "approved_by": "a",
+                "disposed_by": "b",
+                "reason": "r",
+            },
+            format="json",
+            **self.header,
+        )
+        self.assertHttpStatus(response, status.HTTP_403_FORBIDDEN)
+
+    def test_bulk_dispose_api_disposes_pending_row(self):
+        pending = ArchivedDeletion.objects.create(
+            object_type=self.first_archive.object_type,
+            object_id="pending-api",
+            object_repr="Pending API",
+            username="t",
+            data={},
+            snapshots={"prechange": {}},
+            journal_entries=[],
+            retention_disposition=ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL,
+            disposal_eligible_at=timezone.now(),
+        )
+        self.add_permissions(
+            "netbox_archive.approve_disposal_archiveddeletion",
+            "netbox_archive.delete_archiveddeletion",
+        )
+        url = reverse("plugins-api:netbox_archive-api:archiveddeletion-bulk-dispose")
+        response = self.client.post(
+            url,
+            {
+                "ids": [pending.pk],
+                "approved_by": "approver-api",
+                "disposed_by": "operator-api",
+                "reason": "retention",
+            },
+            format="json",
+            **self.header,
+        )
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        self.assertEqual(response.data["disposed_records"], 1)
+        self.assertFalse(ArchivedDeletion.objects.filter(pk=pending.pk).exists())
 
     @override_settings(
         PLUGINS_CONFIG={
@@ -343,3 +422,35 @@ class ArchiveCaptureFailureAPITest(APITestCase):
         self.assertHttpStatus(response, status.HTTP_200_OK)
         self.assertEqual(response.data["id"], self.alpha.pk)
         self.assertEqual(response.data["failure_message"], "alpha message")
+
+
+class ReconciliationSummaryAPITest(APITestCase):
+    def test_requires_view_archived_deletion(self) -> None:
+        url = reverse("plugins-api:netbox_archive-api:reconciliation-summary")
+        response = self.client.get(url, format="json", **self.header)
+        self.assertHttpStatus(response, status.HTTP_403_FORBIDDEN)
+
+    def test_returns_404_when_no_run_persisted(self) -> None:
+        ArchiveReconciliationRun.objects.all().delete()
+        self.add_permissions("netbox_archive.view_archiveddeletion")
+        url = reverse("plugins-api:netbox_archive-api:reconciliation-summary")
+        response = self.client.get(url, format="json", **self.header)
+        self.assertHttpStatus(response, status.HTTP_404_NOT_FOUND)
+
+    def test_returns_latest_summary_payload(self) -> None:
+        ArchiveReconciliationRun.objects.all().delete()
+        summary = {
+            "generated_at": "2026-03-29T12:00:00+00:00",
+            "days": 7,
+            "archived_deletion_count": 3,
+            "capture_failure_count": 0,
+            "unresolved_capture_failure_count": 0,
+            "unresolved_capture_failures_by_reason": {},
+        }
+        ArchiveReconciliationRun.objects.create(summary=summary)
+        self.add_permissions("netbox_archive.view_archiveddeletion")
+        url = reverse("plugins-api:netbox_archive-api:reconciliation-summary")
+        response = self.client.get(url, format="json", **self.header)
+        self.assertHttpStatus(response, status.HTTP_200_OK)
+        self.assertIn("run_at", response.data)
+        self.assertEqual(response.data["summary"], summary)

@@ -9,6 +9,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from netbox_archive.models import ArchiveCaptureFailure, ArchivedDeletion
+from netbox_archive.reconciliation import persist_reconciliation_run_summary
 from netbox_archive.reconciliation import run_objectchange_reconciliation
 
 
@@ -69,6 +70,11 @@ class Command(BaseCommand):
             default="text",
             help="Output format (default: text).",
         )
+        parser.add_argument(
+            "--no-persist",
+            action="store_true",
+            help="Do not store this run summary in the database (default is to persist for UI/API).",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         days = options.get("days")
@@ -113,6 +119,9 @@ class Command(BaseCommand):
             )
             objectchange_section = oc_result.to_dict()
             in_memory_payload["objectchange_reconciliation"] = objectchange_section
+
+        if not options.get("no_persist"):
+            persist_reconciliation_run_summary(in_memory_payload)
 
         if output_format == "json":
             self.stdout.write(json.dumps(in_memory_payload, indent=2, sort_keys=True))

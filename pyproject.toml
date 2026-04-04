@@ -90,3 +90,7 @@ ignore_errors = true
 [[tool.mypy.overrides]]
 module = "netbox_archive.reconciliation"
 ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "django_filters"
+ignore_missing_imports = true

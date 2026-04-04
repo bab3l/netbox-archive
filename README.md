@@ -1,4 +1,4 @@
-# NetBox Archive
+ # NetBox Archive
 
 `netbox_archive` is a NetBox plugin intended to preserve a read-only history of deleted objects, including the object snapshot and any journal entries present at deletion time. This allows automation of Netbox entries whilst ensuring that important history is retained for possible compliance purposes.
 
@@ -10,8 +10,9 @@ The current release is built against NetBox `4.1.11`.
 
 - `archive_delete_events` (default `true`): when `false`, object-delete events are not archived, are not recorded as `ArchiveCaptureFailure`, are not written to debug observation (`ArchiveObservedEvent`), and synthetic enqueue for models excluded from NetBox `event_rules` is skipped. Retention pruning inside `process_events` still runs for existing rows.
 - `archive_journal_entries` (default `true`): when `false`, each archived row stores an empty `journal_entries` list and pre-delete journal snapshot work is skipped.
+- `strict_provenance_verification` (default `false`): when `true`, `verify_archived_deletions`, the compliance summary API, and the compliance dashboard treat literal `unavailable` provenance sentinels as governance findings. Override per run with `verify_archived_deletions --strict-provenance` / `--no-strict-provenance` (see [OPERATIONS.md](docs/OPERATIONS.md#1-verification-verify_archived_deletions)).
 
-A retention window can be set through `retention_days` (days, or `None`). When `None`, `prune_archived_deletions` does not mark active records as pending disposal. Disposal commands can still process rows already in `pending-disposal`.
+A global retention window can be set through `retention_days` (days, or `None`). When `None`, `prune_archived_deletions` still **evaluates each row’s `retention_until`** (from `retention_class_days` and/or prior policy) and marks **active** rows whose `retention_until` is in the past as **pending disposal**. Rows with **no** `retention_until` are **not** age-pruned until you set a global window, use **`--days N`** on the command, or backfill `retention_until`. Disposal commands can still process rows already in `pending-disposal`.
 
 Retention governance can also be applied through:
 
@@ -62,6 +63,8 @@ python manage.py set_archived_deletion_legal_hold --pk 100 --hold --actor compli
 python manage.py set_archived_deletion_legal_hold --pk 100 --release --actor compliance --reason "investigation closed"
 python manage.py verify_archived_deletions
 python manage.py verify_archived_deletions --update-status
+python manage.py verify_archived_deletions --strict-provenance
+python manage.py verify_archived_deletions --no-strict-provenance --update-status
 python manage.py report_archived_deletions
 python manage.py report_archived_deletions --days 30 --format json
 python manage.py export_archived_deletions --output-dir exports/archive-package
@@ -74,13 +77,15 @@ python manage.py reconcile_archived_deletions --days 7 --objectchange
 python manage.py reconcile_archived_deletions --days 7 --objectchange --format json
 python manage.py reconcile_archived_deletions --days 7 --objectchange --fail-on-missing-archive
 python manage.py reconcile_archived_deletions --days 7 --objectchange --proximity-seconds 600
+python manage.py reconcile_archived_deletions --days 7 --no-persist   # do not store summary row for this run
 ```
 
 - When `retention_cleanup_job_interval_minutes` is enabled, you can inspect the scheduled cleanup runs in NetBox under `Operations > Jobs`.
 - The recurring job appears as `Archive retention cleanup` in the core jobs list.
 - Archived deletion records now include tamper-evident hash fields and can be re-verified with `verify_archived_deletions`.
 - Archive capture failures are now persisted for skipped or failed delete events and summarized with `reconcile_archived_deletions`.
-- `reconcile_archived_deletions --objectchange --days N` correlates `core.ObjectChange` delete rows with archive rows (request_id match, then time proximity), reports missing archives, duplicate `(type,id)` archives, and archives without a matching changelog row; `--format json` emits machine-readable output. **Operator guide:** [docs/RECONCILIATION.md](docs/RECONCILIATION.md).
+- `reconcile_archived_deletions --objectchange --days N` correlates `core.ObjectChange` delete rows with archive rows (request_id match, then time proximity), reports missing archives, duplicate `(type,id)` archives, and archives without a matching changelog row; `--format json` emits machine-readable output. **Operator guide:** [docs/RECONCILIATION.md](docs/RECONCILIATION.md). By default each run **persists** that JSON-shaped summary to **`ArchiveReconciliationRun`** (migration `0011`); **`--no-persist`** skips storage.
+- **Reconciliation summary (last run):** read-only UI `/plugins/netbox-archive/reconciliation/` and REST `GET /api/plugins/netbox_archive/reconciliation-summary/` (latest `run_at` + `summary`). Requires **`netbox_archive.view_archiveddeletion`**. **404** on the API until at least one persisted run exists.
 - Cleanup now honors per-record legal holds and per-class retention windows when `retention_until` is present.
 - Expired records are marked pending disposal first; destruction requires explicit approval metadata and leaves a disposal ledger.
 - Disposal enforcement now requires distinct approver and operator identities to preserve separation of duties.
@@ -89,7 +94,8 @@ python manage.py reconcile_archived_deletions --days 7 --objectchange --proximit
 - Compliance dashboard and compliance summary API now require the dedicated `netbox_archive.verify_archiveddeletion` permission.
 - **Capture failure log:** read-only list and detail UI (`/plugins/netbox-archive/capture-failures/`) plus REST `GET /api/plugins/netbox_archive/archive-capture-failures/` (list and retrieve). Gated by **`netbox_archive.view_log_archivecapturefailure`** so operators can search and review historical `ArchiveCaptureFailure` rows without granting full archived-deletion evidence access. Compliance aggregates still require `verify_archiveddeletion`.
 - Archived deletions now define separate permissions for evidence viewing, verification, export, legal-hold management, and disposal approval.
-- Legal hold changes are auditable through `set_archived_deletion_legal_hold`, which records actor and reason for each hold action.
+- Legal hold changes are auditable through `set_archived_deletion_legal_hold`, which records actor and reason for each hold action. The same actions are available from the **archived deletion detail** page in NetBox (`manage_legal_hold_archiveddeletion`).
+- **Governance UI:** pending-disposal **disposal** (approver + operator identities, dry run) on the detail page requires `approve_disposal_archiveddeletion` and `delete_archiveddeletion`. **Export ZIP** matches the CLI package shape: compliance dashboard and **`/plugins/netbox-archive/export/evidence-package.zip`**, or per-record **`…/archived-deletions/<id>/export.zip`** (`export_archiveddeletion`). The archived deletion **list** supports filters (disposition, legal hold, retention class, search).
 - `export_archived_deletions` writes an evidence package containing JSON payloads, a CSV summary report, and a manifest with file hashes, record counts, and an overall package hash.
 - Archived deletions now capture provenance metadata including actor display name, request path, request method, source IP, event timestamp, and change reference, with explicit `unavailable` markers when the event pipeline does not supply them.
 - For local development, opt-in event observation can capture sanitized raw delete-event payload samples when `debug_capture_delete_events` is enabled, and `report_archive_observed_events` can be used to inspect the observed shapes.

@@ -1,6 +1,24 @@
 {% extends 'base/layout.html' %}
 {% load i18n %}
 {% block content %}
+    {% if can_export_evidence %}
+        <div class="card mb-4">
+            <div class="card-header">{% trans "Evidence export" %}</div>
+            <div class="card-body">
+                <p class="text-muted mb-3">
+                    {% trans "Download a ZIP package with JSON payloads, CSV summary, and manifest (same shape as the export management command)." %}
+                </p>
+                <a class="btn btn-primary me-2"
+                   href="{% url 'plugins:netbox_archive:export_evidence_package' %}">
+                    {% trans "Download full export" %}
+                </a>
+                <a class="btn btn-outline-secondary"
+                   href="{% url 'plugins:netbox_archive:export_evidence_package' %}?days=30">
+                    {% trans "Last 30 days" %}
+                </a>
+            </div>
+        </div>
+    {% endif %}
     <div class="row mb-4">
         <div class="col-md-3">
             <div class="card">

@@ -1,3 +1,5 @@
+from typing import Any
+
 from core.models import ObjectType
 from netbox.api.fields import ContentTypeField
 from netbox.api.serializers import NetBoxModelSerializer
@@ -6,7 +8,34 @@ from rest_framework import serializers
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchiveCaptureFailure
 
-__all__ = ("ArchivedDeletionSerializer", "ArchiveCaptureFailureSerializer")
+__all__ = (
+    "ArchivedDeletionBulkDisposeInputSerializer",
+    "ArchivedDeletionBulkLegalHoldInputSerializer",
+    "ArchivedDeletionSerializer",
+    "ArchiveCaptureFailureSerializer",
+)
+
+
+class ArchivedDeletionBulkLegalHoldInputSerializer(serializers.Serializer[Any]):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        min_length=1,
+        max_length=500,
+    )
+    legal_hold = serializers.BooleanField()
+    reason = serializers.CharField(max_length=2000)
+
+
+class ArchivedDeletionBulkDisposeInputSerializer(serializers.Serializer[Any]):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        min_length=1,
+        max_length=500,
+    )
+    approved_by = serializers.CharField(max_length=150)
+    disposed_by = serializers.CharField(max_length=150)
+    reason = serializers.CharField(max_length=2000)
+    dry_run = serializers.BooleanField(default=False)
 
 
 class ArchivedDeletionSerializer(NetBoxModelSerializer):
@@ -81,7 +110,7 @@ class ArchivedDeletionSerializer(NetBoxModelSerializer):
         )
 
 
-class ArchiveCaptureFailureSerializer(serializers.ModelSerializer):
+class ArchiveCaptureFailureSerializer(serializers.ModelSerializer[ArchiveCaptureFailure]):
     url = serializers.HyperlinkedIdentityField(
         view_name="plugins-api:netbox_archive-api:archivecapturefailure-detail",
     )

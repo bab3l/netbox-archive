@@ -9,7 +9,7 @@ from netbox.jobs import JobRunner
 
 from .retention import (
     get_retention_cleanup_job_interval_minutes,
-    get_retention_days,
+    is_retention_prune_configured,
     prune_archived_deletions,
 )
 
@@ -24,7 +24,7 @@ class ArchiveRetentionCleanupJob(JobRunner):
 
 def schedule_retention_cleanup_job() -> Any | None:
     interval_minutes = get_retention_cleanup_job_interval_minutes()
-    if interval_minutes is None or get_retention_days() is None:
+    if interval_minutes is None or not is_retention_prune_configured():
         return None
 
     existing_job = (

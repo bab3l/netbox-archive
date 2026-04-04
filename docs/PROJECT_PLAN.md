@@ -10,9 +10,9 @@ This plugin is **one control** among many (backups, IAM, SIEM, change management
 
 Detailed phase status lives in [compliance-implementation-plan.md](./compliance-implementation-plan.md) (last updated **2026-03-29**). In summary:
 
-- Phases 2, 3, and 7 are **complete** for core deliverables. Phases 1, 4, 5, and 8 have **documented partials** (no hash chain, non-changelog reconciliation and reconciliation UI/API still open, provenance strictness, ongoing tests)—see the plan’s **Documentation vs code** table.
-- **Operator docs** — [OPERATIONS.md](./OPERATIONS.md) (verify, export, disposal, failures) and [RECONCILIATION.md](./RECONCILIATION.md) (changelog correlation). **Changelog reconciliation** is shipped (CLI + JSON); deeper reconciliation (UI, non-changelog sources) remains backlog.
-- Phase 6 is **partial** (permissions and SoD; governance actions remain CLI-first).
+- Phases 2, 3, and 7 are **complete** for core deliverables. Phases 1, 4, 5, and 8 have **documented partials** (no hash chain, non-changelog correlation and extra heuristics still open, optional strict provenance, ongoing tests)—see [compliance-implementation-plan.md](./compliance-implementation-plan.md) **Documentation vs code** table.
+- **Operator docs** — [OPERATIONS.md](./OPERATIONS.md) (verify, export, disposal, failures, reconciliation summary) and [RECONCILIATION.md](./RECONCILIATION.md) (changelog correlation, persisted last-run UI/API). **Changelog reconciliation** is shipped (CLI + JSON + persisted summary); non-changelog sources and richer heuristics remain backlog.
+- Phase 6 is **complete** for UI + CLI: permissions, SoD, legal hold/disposal/export on archived deletion **detail** and compliance dashboard, list filters ([OPERATIONS.md](./OPERATIONS.md) §§6–8).
 - **What to build next:** [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked).
 
 ## Repository responsibilities

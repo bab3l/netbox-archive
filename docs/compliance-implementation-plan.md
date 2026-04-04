@@ -44,14 +44,16 @@ Status as of **2026-03-29**.
 - Phase 4: **partial**
 	- `ArchiveCaptureFailure` persistence and CLI reconciliation are implemented; unresolved failures appear in **verification** and the **compliance summary API**
 	- **changelog reconciliation (shipped):** `reconcile_archived_deletions --objectchange --days N` correlates **`core.ObjectChange` delete** rows with archives (missing archive, duplicate keys, orphan archives); JSON output and CI-style `--fail-on-missing-archive` / `--fail-on-orphan-archive`; **operator guide:** [RECONCILIATION.md](./RECONCILIATION.md)
+	- **reconciliation UX (shipped):** each run persists summary JSON to **`ArchiveReconciliationRun`** by default (`--no-persist` to skip); read-only **UI** and **`GET …/reconciliation-summary/`** for the latest run (`view_archiveddeletion`); **operator guide:** [RECONCILIATION.md](./RECONCILIATION.md#persisted-summary-in-netbox-ui-and-api)
 	- **capture failure browser (shipped):** read-only **UI** and **REST** list/detail for `ArchiveCaptureFailure` with search/filters; permission **`netbox_archive.view_log_archivecapturefailure`**; **operator guide:** [OPERATIONS.md](./OPERATIONS.md#4-archive-capture-failures-triage)
 	- **not implemented:** correlation with sources **outside** NetBox changelog
 - Phase 5: **largely complete** (see **Documentation vs code** below)
 	- verification checks per-row hash, required metadata fields, governance rules, unresolved capture failures; reporting in text/JSON with UI/API summaries
 	- **hash-chain continuity** is not checked (no chain field)
-- Phase 6: partial
-	- dedicated compliance permissions, legal-hold audit entries, permission-gated compliance summary surfaces, and disposal separation-of-duties enforcement are implemented
-	- remaining work is to extend those permissions to any future interactive approval/export workflows beyond CLI and summary surfaces
+- Phase 6: **complete** for core acceptance (UI + CLI + permissions)
+	- dedicated compliance permissions, legal-hold audit entries, permission-gated compliance summary surfaces, and disposal separation-of-duties enforcement
+	- **NetBox UI:** legal hold and disposal on archived deletion detail; evidence ZIP from detail and compliance dashboard; list filters for disposition / hold / class / search (`ArchivedDeletionFilterSet`)
+	- **optional later:** REST mutating endpoints for hold/dispose, bulk UI workflows
 - Phase 7: complete
 	- evidence package export, CSV summaries, and manifest hashing are implemented
 - Phase 8: partial
@@ -68,7 +70,7 @@ Status as of **2026-03-29**.
 | Topic | Plan / acceptance text | Current code |
 |-------|------------------------|--------------|
 | Hash chain | `previous_record_hash`, chain continuity in verification | Per-row SHA-256 only |
-| Reconciliation | Flag duplicates / suspicious gaps | Base command: counts + `--fail-on-unresolved`. **Plus** `--objectchange --days N`: changelog vs archive matching, duplicates, missing/orphan samples, JSON. **Not** yet: non-changelog sources, dedicated reconciliation UI/API |
+| Reconciliation | Flag duplicates / suspicious gaps | Base command: counts + `--fail-on-unresolved`. **Plus** `--objectchange --days N`: changelog vs archive matching, duplicates, missing/orphan samples, JSON. **Plus** persisted last-run summary (UI + `reconciliation-summary` API, `view_archiveddeletion`). **Not** yet: non-changelog sources, multi-run history UX |
 | Capture failures in UI/API | Queryable failures | **Read-only** list/detail UI and REST (`/api/plugins/netbox_archive/archive-capture-failures/`) with filters; permission `view_log_archivecapturefailure`. Verification and compliance summary APIs still expose **aggregates** for users with `verify_archiveddeletion` |
 | Provenance quality | “Required metadata” | Literal `unavailable` satisfies non-empty string checks |
 
@@ -272,8 +274,9 @@ Restrict sensitive operations so the same user cannot both alter retention polic
 
 - distinct compliance permissions are defined on `ArchivedDeletion`
 - compliance dashboard and compliance summary API require verification permission
-- legal hold actions are audited with actor and reason
-- disposal now enforces distinct approver and operator identities
+- legal hold actions are audited with actor and reason (CLI and UI; UI records the signed-in username as actor)
+- disposal enforces distinct approver and operator identities (CLI and UI)
+- export ZIP downloads are gated on `export_archiveddeletion` (per-record and full-package URLs in [OPERATIONS.md](./OPERATIONS.md) §§6–8)
 
 ## Phase 7: Evidence Export
 
@@ -367,9 +370,9 @@ This plugin alone should not be treated as the sole compliance control for SOX o
 
 See **ranked targets** in [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md#next-implementation-targets-ranked). At a high level (as of **2026-03-29**):
 
-1. **Provenance-aware verification** — treat weak provenance as findings when policies require it.
-2. **Reconciliation UX** — surface reconciliation results in NetBox (job, model, or API) beyond CLI/CI JSON.
-3. **Phase 6 / Phase 8** — interactive governance workflows and broader E2E tests (see [ROADMAP.md](./ROADMAP.md)).
+1. **Provenance-aware verification** — **shipped** (`strict_provenance_verification`, CLI overrides, compliance surfaces); enable when policy requires it.
+2. **Reconciliation UX** — **shipped** (`ArchiveReconciliationRun`, UI, `reconciliation-summary` API); broader follow-ons remain in [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md).
+3. **Phase 6** — **shipped** (detail-page legal hold, disposal, export ZIP; list filters). **Phase 8** — broader E2E tests (see [ROADMAP.md](./ROADMAP.md)).
 
 **Operator documentation pack** is in [OPERATIONS.md](./OPERATIONS.md) and [RECONCILIATION.md](./RECONCILIATION.md).
 

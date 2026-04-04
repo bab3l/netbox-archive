@@ -1,0 +1,36 @@
+{% extends 'generic/_base.html' %}
+{% load form_helpers %}
+{% load render_table from django_tables2 %}
+{% load i18n %}
+{% block title %}
+    {% trans "Bulk legal hold" %}
+{% endblock %}
+{% block content %}
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="return_url" value="{{ return_url }}" />
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>{% trans "Legal hold" %}</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    {% trans "The signed-in user is recorded as the actor. Changes are audited." %}
+                </p>
+                {% render_field form.action %}
+                {% render_field form.reason %}
+            </div>
+        </div>
+        <div class="btn-list mb-3">
+            <button type="submit" name="_apply" class="btn btn-primary">{% trans "Apply" %}</button>
+            <a href="{{ return_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+        </div>
+    </form>
+    <div class="card">
+        <div class="card-header">
+            <strong>{% trans "Selected records" %}</strong>
+        </div>
+        <div class="card-body">{% render_table table 'inc/table.html' %}</div>
+    </div>
+{% endblock %}

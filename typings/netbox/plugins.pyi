@@ -8,7 +8,14 @@ class PluginConfig(AppConfig):
     events_pipeline: list[str]
 
 class PluginMenuButton:
-    def __init__(self, *, link: str, title: str, icon_class: str) -> None: ...
+    def __init__(
+        self,
+        *,
+        link: str,
+        title: str,
+        icon_class: str,
+        permissions: tuple[str, ...] | list[str] = ...,
+    ) -> None: ...
 
 class PluginMenuItem:
     def __init__(
@@ -17,4 +24,5 @@ class PluginMenuItem:
         link: str,
         link_text: str,
         buttons: tuple[PluginMenuButton, ...] = ...,
+        permissions: tuple[str, ...] | list[str] = ...,
     ) -> None: ...

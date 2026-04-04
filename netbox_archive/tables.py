@@ -13,11 +13,29 @@ class ArchivedDeletionTable(NetBoxTable):
     object_type = tables.Column(verbose_name=_("Type"))
     object_repr = tables.Column(linkify=True, verbose_name=_("Object"))
     username = tables.Column(verbose_name=_("Username"))
+    retention_disposition = tables.Column(verbose_name=_("Disposition"))
+    legal_hold = columns.BooleanColumn(verbose_name=_("Legal hold"))
 
     class Meta(NetBoxTable.Meta):
         model = ArchivedDeletion
-        fields = ("id", "deleted_at", "object_type", "object_repr", "username")
-        default_columns = ("id", "deleted_at", "object_type", "object_repr", "username")
+        fields = (
+            "id",
+            "deleted_at",
+            "object_type",
+            "object_repr",
+            "username",
+            "retention_disposition",
+            "legal_hold",
+        )
+        default_columns = (
+            "id",
+            "deleted_at",
+            "object_type",
+            "object_repr",
+            "username",
+            "retention_disposition",
+            "legal_hold",
+        )
 
 
 class ArchiveCaptureFailureTable(NetBoxTable):

@@ -22,6 +22,19 @@ class RetentionCleanupResult:
     pending_records: int
     held_records: int
     dry_run: bool = False
+    # True when global retention_days was unset: only rows with non-null retention_until past due were evaluated.
+    uses_per_record_retention_until: bool = False
+
+
+def is_retention_prune_configured() -> bool:
+    """
+    True when automated prune has a policy: global ``retention_days`` and/or ``retention_class_days`` mapping.
+
+    Used to decide whether a recurring cleanup job may be scheduled. Rows can still carry ``retention_until``
+    from older config; operators may run ``prune_archived_deletions`` manually in that case.
+    """
+
+    return get_retention_days() is not None or bool(get_retention_class_days())
 
 
 def prune_archived_deletions(
@@ -30,29 +43,35 @@ def prune_archived_deletions(
     now: datetime | None = None,
     dry_run: bool = False,
 ) -> RetentionCleanupResult:
-    retention_days = (
-        get_retention_days()
-        if retention_days is None
-        else normalize_nonnegative_int(
+    current_time = now or timezone.now()
+
+    if retention_days is not None:
+        override = normalize_nonnegative_int(
             retention_days,
             setting_name="retention_days",
             log_invalid=False,
         )
-    )
-    if retention_days is None:
-        return RetentionCleanupResult(
-            retention_days=None,
-            cutoff=None,
-            expired_records=0,
-            marked_records=0,
-            pending_records=ArchivedDeletion.objects.filter(
-                retention_disposition=ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL
-            ).count(),
-            held_records=ArchivedDeletion.objects.filter(legal_hold=True).count(),
-            dry_run=dry_run,
+        if override is not None:
+            return _prune_with_global_cutoff(
+                override, current_time, dry_run, uses_per_record_retention_until=False
+            )
+
+    configured_global = get_retention_days()
+    if configured_global is not None:
+        return _prune_with_global_cutoff(
+            configured_global, current_time, dry_run, uses_per_record_retention_until=False
         )
 
-    current_time = now or timezone.now()
+    return _prune_retention_until_only(current_time, dry_run)
+
+
+def _prune_with_global_cutoff(
+    retention_days: int,
+    current_time: datetime,
+    dry_run: bool,
+    *,
+    uses_per_record_retention_until: bool,
+) -> RetentionCleanupResult:
     cutoff = current_time - timedelta(days=retention_days)
     held_records = ArchivedDeletion.objects.filter(legal_hold=True).count()
     expired_records = ArchivedDeletion.objects.filter(
@@ -74,6 +93,7 @@ def prune_archived_deletions(
             pending_records=pending_records,
             held_records=held_records,
             dry_run=dry_run,
+            uses_per_record_retention_until=uses_per_record_retention_until,
         )
 
     marked_count = expired_records.update(
@@ -88,6 +108,50 @@ def prune_archived_deletions(
         pending_records=pending_records + marked_count,
         held_records=held_records,
         dry_run=dry_run,
+        uses_per_record_retention_until=uses_per_record_retention_until,
+    )
+
+
+def _prune_retention_until_only(
+    current_time: datetime,
+    dry_run: bool,
+) -> RetentionCleanupResult:
+    held_records = ArchivedDeletion.objects.filter(legal_hold=True).count()
+    expired_records = ArchivedDeletion.objects.filter(
+        legal_hold=False,
+        retention_disposition=ArchivedDeletion.RetentionDisposition.ACTIVE,
+        retention_until__isnull=False,
+        retention_until__lt=current_time,
+    )
+    expired_count = expired_records.count()
+    pending_records = ArchivedDeletion.objects.filter(
+        retention_disposition=ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL
+    ).count()
+    if dry_run or not expired_count:
+        return RetentionCleanupResult(
+            retention_days=None,
+            cutoff=None,
+            expired_records=expired_count,
+            marked_records=0 if dry_run else expired_count,
+            pending_records=pending_records,
+            held_records=held_records,
+            dry_run=dry_run,
+            uses_per_record_retention_until=True,
+        )
+
+    marked_count = expired_records.update(
+        retention_disposition=ArchivedDeletion.RetentionDisposition.PENDING_DISPOSAL,
+        disposal_eligible_at=current_time,
+    )
+    return RetentionCleanupResult(
+        retention_days=None,
+        cutoff=None,
+        expired_records=expired_count,
+        marked_records=marked_count,
+        pending_records=pending_records + marked_count,
+        held_records=held_records,
+        dry_run=dry_run,
+        uses_per_record_retention_until=True,
     )
 
 

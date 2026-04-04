@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from .models import ArchiveReconciliationRun
 
 
 @dataclass(frozen=True)
@@ -258,3 +261,25 @@ def run_objectchange_reconciliation(
         window_end=window_end,
         proximity_seconds=proximity_seconds,
     )
+
+
+def persist_reconciliation_run_summary(summary: dict[str, Any]) -> ArchiveReconciliationRun:
+    from .models import ArchiveReconciliationRun as ArchiveReconciliationRunModel
+
+    return ArchiveReconciliationRunModel.objects.create(summary=summary)
+
+
+def get_latest_reconciliation_run_payload() -> dict[str, Any] | None:
+    """
+    Latest persisted CLI-shaped summary from ``reconcile_archived_deletions``, or ``None`` if none exist.
+    """
+
+    from .models import ArchiveReconciliationRun
+
+    latest = ArchiveReconciliationRun.objects.order_by("-run_at", "-pk").first()
+    if latest is None:
+        return None
+    return {
+        "run_at": latest.run_at.isoformat(),
+        "summary": latest.summary,
+    }

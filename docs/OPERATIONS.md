@@ -45,6 +45,7 @@ The command evaluates **all** archived deletion rows (unless you pass `--pk` one
 - **Per-row hash** matches the canonical evidence payload.
 - **Required metadata** fields are present (non-empty where required by the verifier).
 - **Governance:** e.g. legal hold must not be combined with pending disposal in a violating way; expired rows should be dispositioned per policy; disposal ledger rows must carry approval metadata and **different** approver vs operator where enforced.
+- **Strict provenance (optional):** when enabled, rows where key provenance columns still hold the literal `unavailable` sentinel are reported as findings (`provenance_unavailable`). Enable via `PLUGINS_CONFIG["strict_provenance_verification"]` or CLI flags below.
 - **Unresolved `ArchiveCaptureFailure`** rows (any failure with `resolved_at` empty).
 
 Errors are printed as individual lines; the command ends with a one-line summary counts line.
@@ -70,7 +71,14 @@ Scope to specific rows:
 python manage.py verify_archived_deletions --pk 1001 --pk 1002 --update-status
 ```
 
-**Note:** Provenance fields may legitimately contain the literal string `unavailable`; the current verifier still treats those columns as “present.” Stricter policies are a future enhancement ([IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md)).
+**Strict provenance** (optional, for policies that require real actor/request/IP/timestamp metadata rather than the `unavailable` placeholder):
+
+- **Config:** set `PLUGINS_CONFIG["netbox_archive"]["strict_provenance_verification"]` to `true` so verification, the compliance summary API, and the compliance dashboard use strict checks by default.
+- **CLI override:** `verify_archived_deletions --strict-provenance` forces strict mode for that run; `--no-strict-provenance` forces it off even when config enables it.
+
+Fields checked: `actor_display_name`, `request_path`, `request_method`, `source_ip`, `event_occurred_at_status`, and `change_reference` when they still equal the configured `unavailable` sentinel.
+
+**Note:** Many archives legitimately retain `unavailable` (e.g. deletes outside a request context). Turn strict mode on only when your control narrative requires it.
 
 ### Suggested cadence
 
@@ -108,6 +116,8 @@ Use JSON for **tickets, dashboards, or archival** alongside verification output.
 ## 3. Reconciliation
 
 **Changelog vs archive** correlation, capture-failure counts, and CI fail flags are covered in **[RECONCILIATION.md](./RECONCILIATION.md)**. Run reconciliation on a schedule that matches your risk tolerance (e.g. daily with `--days 1`).
+
+**Latest run in NetBox:** each command execution **persists** a summary row by default (see **Persisted summary** in [RECONCILIATION.md](./RECONCILIATION.md#persisted-summary-in-netbox-ui-and-api)). Users with **`netbox_archive.view_archiveddeletion`** can open **Reconciliation summary** under the plugin menu or call **`GET /api/plugins/netbox_archive/reconciliation-summary/`**. Use **`--no-persist`** on the command when you do not want a stored row.
 
 ---
 
@@ -163,7 +173,12 @@ Treat **`event_payload`** on detail/API responses as **sensitive** (may contain 
 
 ## 5. Retention and prune (`prune_archived_deletions`)
 
-**Prune does not delete evidence immediately.** With a configured global `retention_days`, it **marks** eligible active rows as **pending disposal** (respecting legal hold and per-record rules as implemented).
+**Prune does not delete evidence immediately.** It **marks** eligible **active** rows as **pending disposal** (respecting legal hold). Two modes:
+
+| Config | What prune evaluates |
+|--------|----------------------|
+| **`retention_days`** set (global) | Rows with **`retention_until` &lt; now**, **or** rows with **null** `retention_until` whose **`deleted_at`** is older than the global cut-off (`now − retention_days`). |
+| **`retention_days`** is **`None`** | Only rows with a **non-null** **`retention_until` &lt; now**. Rows with **no** `retention_until` stay active (no implicit age cut-off). Use **`--days N`** for a one-off global cut-off, or set global `retention_days`, or ensure archives carry `retention_until` via `retention_class_days` / prior config. |
 
 ```bash
 python manage.py prune_archived_deletions
@@ -171,15 +186,17 @@ python manage.py prune_archived_deletions --days 90
 python manage.py prune_archived_deletions --dry-run
 ```
 
-If **`retention_days`** is **`None`** in `PLUGINS_CONFIG`, prune **exits without marking** rows (see [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md)). Rely on explicit disposal procedures if you run without global retention days.
-
-A **scheduled NetBox job** can call prune when `retention_cleanup_job_interval_minutes` is set ([README.md](../README.md)).
+A **scheduled NetBox job** is registered when **`retention_cleanup_job_interval_minutes`** is set **and** you have **`retention_days`** and/or **`retention_class_days`** configured ([README.md](../README.md)).
 
 ---
 
 ## 6. Legal hold (`set_archived_deletion_legal_hold`)
 
 Held rows must not be disposed; prune should not mark held rows as pending in normal flows.
+
+### NetBox UI
+
+Users with **`netbox_archive.manage_legal_hold_archiveddeletion`** can apply or release a hold from the **archived deletion detail** page: **`/plugins/netbox-archive/archived-deletions/<id>/`** (form posts to **`…/archived-deletions/<id>/legal-hold/`**). The signed-in username is recorded as the actor; the reason is required. Same audit trail as the CLI command (`ArchivedDeletionLegalHoldAction`).
 
 ```bash
 python manage.py set_archived_deletion_legal_hold --pk 100 --hold --actor compliance --reason "Matter 2025-04 open"
@@ -193,6 +210,17 @@ Actions are **audited** (`ArchivedDeletionLegalHoldAction`). Use **distinct, mea
 ## 7. Evidence export (`export_archived_deletions`)
 
 Produces a **package** under `--output-dir`: JSON payloads, CSV summary, manifest with **per-file and overall hashes**, plus related tables (e.g. disposals, legal-hold actions) as implemented in code.
+
+### NetBox UI
+
+Users with **`netbox_archive.export_archiveddeletion`** can download the same ZIP shape in the browser:
+
+| Surface | URL / action |
+|---------|----------------|
+| Full package (optional `?days=N`) | **`/plugins/netbox-archive/export/evidence-package.zip`** — also linked from the **compliance dashboard** |
+| Single archived row (optional `?days=N` to intersect the window) | **`/plugins/netbox-archive/archived-deletions/<id>/export.zip`** — card on the **archived deletion detail** page |
+
+CLI export to a filesystem path remains preferable for **scheduled jobs** and **air-gapped** handoff naming.
 
 ```bash
 python manage.py export_archived_deletions --output-dir /secure/exports/archive-run-20260329
@@ -216,6 +244,10 @@ Protect **`--output-dir`** with filesystem permissions and backup policy consist
 ## 8. Disposal (`dispose_archived_deletions`) — checklist
 
 **Separation of duties:** `--approved-by` and `--disposed-by` must be **different** strings (enforced).
+
+### NetBox UI
+
+Disposal from the browser is limited to **one row at a time**, only when **`retention_disposition`** is **`pending-disposal`** and the row is **not** on legal hold. The user needs **`netbox_archive.approve_disposal_archiveddeletion`** and **`netbox_archive.delete_archiveddeletion`**. The form on **`/plugins/netbox-archive/archived-deletions/<id>/`** posts to **`…/dispose/`**; approver and operator identities are entered as text (must differ), matching the CLI model. **Dry run** is supported via the checkbox.
 
 ### Suggested checklist
 
@@ -246,11 +278,11 @@ python manage.py dispose_archived_deletions --all-pending --approved-by a --disp
 
 Typical permissions (exact codenames in NetBox **Admin → Users → Permissions / Object permissions**):
 
-- **View archived deletions** (`view_archiveddeletion`) — standard model view; archived deletion list/detail UI and most archived-deletion REST endpoints
+- **View archived deletions** (`view_archiveddeletion`) — standard model view; archived deletion list/detail UI, most archived-deletion REST endpoints, **reconciliation summary** UI, and **`reconciliation-summary`** REST endpoint (latest persisted `reconcile_archived_deletions` output)
 - **Verify** (`verify_archiveddeletion`) — compliance dashboard / compliance summary API
 - **Export** (`export_archiveddeletion`)
-- **Legal hold** (`manage_archiveddeletion_legal_hold`)
-- **Disposal approve** (`approve_archiveddeletion_disposal`) — use alongside CLI governance as your process defines
+- **Legal hold** (`manage_legal_hold_archiveddeletion`)
+- **Disposal approve** (`approve_disposal_archiveddeletion`) — together with **`delete_archiveddeletion`**, allows disposal from the archived deletion **detail** UI (pending-disposal rows only); CLI remains for batch (`--all-pending`, etc.)
 - **Capture failure log** (`view_log_archivecapturefailure`) — capture failure list/detail UI and `archive-capture-failures` REST API only (read-only)
 
 Grant **least privilege**; keep verification, disposal paths, and **failure log** access **separate** where possible.
@@ -261,7 +293,7 @@ Grant **least privilege**; keep verification, disposal paths, and **failure log*
 
 | Document | Use |
 |----------|-----|
-| [RECONCILIATION.md](./RECONCILIATION.md) | Changelog vs archive, `reconcile_archived_deletions --objectchange` |
+| [RECONCILIATION.md](./RECONCILIATION.md) | Changelog vs archive, `reconcile_archived_deletions --objectchange`, persisted summary (UI/API) |
 | [README.md](../README.md) | `PLUGINS_CONFIG`, all command names, dev stack |
 | [IMPLEMENTATION_GAPS.md](./IMPLEMENTATION_GAPS.md) | Product backlog and ranked next engineering targets |
 | [compliance-implementation-plan.md](./compliance-implementation-plan.md) | Phase intent vs implementation |

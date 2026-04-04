@@ -11,6 +11,7 @@ from django.utils import timezone
 from .models import ArchiveCaptureFailure
 from .models import ArchivedDeletion
 from .models import ArchivedDeletionDisposal
+from .plugin_config import is_strict_provenance_verification_enabled
 from .retention import get_retention_days_for_class
 
 
@@ -30,6 +31,17 @@ REQUIRED_METADATA_FIELDS: tuple[str, ...] = (
     "request_method",
     "source_ip",
     "event_occurred_at",
+    "event_occurred_at_status",
+    "change_reference",
+)
+
+# Provenance dimensions that may hold the literal ``unavailable`` sentinel; strict mode
+# flags rows where any of these still equal :class:`ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE`.
+PROVENANCE_STRICT_FIELD_NAMES: tuple[str, ...] = (
+    "actor_display_name",
+    "request_path",
+    "request_method",
+    "source_ip",
     "event_occurred_at_status",
     "change_reference",
 )
@@ -148,7 +160,11 @@ def verify_archive_health(
     *,
     record_pks: list[int] | None = None,
     now: datetime | None = None,
+    strict_provenance: bool | None = None,
 ) -> VerificationSummary:
+    if strict_provenance is None:
+        strict_provenance = is_strict_provenance_verification_enabled()
+
     current_time = now or timezone.now()
     archived_queryset = ArchivedDeletion.objects.select_related("object_type").order_by("pk")
     if record_pks:
@@ -222,6 +238,26 @@ def verify_archive_health(
                     ),
                 )
             )
+
+        if strict_provenance:
+            unavailable_provenance = _provenance_fields_using_unavailable_sentinel(
+                archived_deletion
+            )
+            if unavailable_provenance:
+                governance_failure_codes.append("provenance_unavailable")
+                findings.append(
+                    VerificationFinding(
+                        scope="archived_deletion",
+                        code="provenance_unavailable",
+                        record_pk=archived_deletion.pk,
+                        message=(
+                            "Strict provenance check: archived deletion "
+                            f"pk={archived_deletion.pk} object={archived_deletion.object_repr!r} "
+                            "still uses unavailable sentinel for: "
+                            f"{', '.join(unavailable_provenance)}"
+                        ),
+                    )
+                )
 
         archive_results.append(
             ArchiveRecordVerificationResult(
@@ -301,7 +337,12 @@ def verify_archive_health(
     )
 
 
-def build_archive_report(*, days: int | None = None, now: datetime | None = None) -> ArchiveReport:
+def build_archive_report(
+    *,
+    days: int | None = None,
+    now: datetime | None = None,
+    archived_deletion_pks: list[int] | None = None,
+) -> ArchiveReport:
     current_time = now or timezone.now()
     window_start = None if days is None else current_time - timedelta(days=days)
 
@@ -312,6 +353,10 @@ def build_archive_report(*, days: int | None = None, now: datetime | None = None
         archived_queryset = archived_queryset.filter(deleted_at__gte=window_start)
         disposal_queryset = disposal_queryset.filter(disposed_at__gte=window_start)
         capture_failure_queryset = capture_failure_queryset.filter(created_at__gte=window_start)
+    if archived_deletion_pks is not None:
+        archived_queryset = archived_queryset.filter(pk__in=archived_deletion_pks)
+        disposal_queryset = disposal_queryset.filter(archived_deletion_pk__in=archived_deletion_pks)
+        capture_failure_queryset = capture_failure_queryset.none()
 
     return ArchiveReport(
         generated_at=current_time,
@@ -350,6 +395,17 @@ def build_archive_report(*, days: int | None = None, now: datetime | None = None
         capture_failures_by_reason=_count_labels(
             capture_failure_queryset.values_list("failure_reason", flat=True)
         ),
+    )
+
+
+def _provenance_fields_using_unavailable_sentinel(
+    archived_deletion: ArchivedDeletion,
+) -> tuple[str, ...]:
+    sentinel = ArchivedDeletion.ProvenanceAvailability.UNAVAILABLE
+    return tuple(
+        name
+        for name in PROVENANCE_STRICT_FIELD_NAMES
+        if getattr(archived_deletion, name) == sentinel
     )
 
 

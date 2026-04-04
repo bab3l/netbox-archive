@@ -24,9 +24,33 @@ class Command(BaseCommand):
             action="store_true",
             help="Update integrity_status and integrity_verified_at on verified rows.",
         )
+        provenance_group = parser.add_mutually_exclusive_group()
+        provenance_group.add_argument(
+            "--strict-provenance",
+            action="store_true",
+            help=(
+                "Treat literal unavailable provenance sentinels as governance failures "
+                "(overrides PLUGINS_CONFIG for this run)."
+            ),
+        )
+        provenance_group.add_argument(
+            "--no-strict-provenance",
+            action="store_true",
+            help="Disable strict provenance for this run even if enabled in PLUGINS_CONFIG.",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
-        summary = verify_archive_health(record_pks=options.get("pk"))
+        if options.get("strict_provenance"):
+            strict_provenance = True
+        elif options.get("no_strict_provenance"):
+            strict_provenance = False
+        else:
+            strict_provenance = None
+
+        summary = verify_archive_health(
+            record_pks=options.get("pk"),
+            strict_provenance=strict_provenance,
+        )
 
         if options.get("update_status"):
             verification_time = timezone.now()

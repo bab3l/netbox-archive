@@ -14,6 +14,17 @@ menu_items = (
         ),
     ),
     PluginMenuItem(
+        link="plugins:netbox_archive:reconciliation_summary",
+        link_text="Reconciliation summary",
+        buttons=(
+            PluginMenuButton(
+                link="plugins:netbox_archive:reconciliation_summary",
+                title="Reconciliation summary",
+                icon_class="mdi mdi-compare",
+            ),
+        ),
+    ),
+    PluginMenuItem(
         link="plugins:netbox_archive:archiveddeletion_list",
         link_text="Archived deletions",
         buttons=(

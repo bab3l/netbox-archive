@@ -1,9 +1,60 @@
 from __future__ import annotations
 
+from typing import Any
+
 import django_filters
 from django.db.models import Q
+from django.db.models import QuerySet
 
 from netbox_archive.models import ArchiveCaptureFailure
+from netbox_archive.models import ArchivedDeletion
+
+
+class ArchivedDeletionFilterSet(django_filters.FilterSet):
+    q = django_filters.CharFilter(method="search", label="Search")
+    retention_disposition = django_filters.CharFilter(
+        method="filter_retention_disposition",
+        label="Retention disposition",
+    )
+    legal_hold = django_filters.CharFilter(method="filter_legal_hold", label="Legal hold")
+    retention_class = django_filters.CharFilter(
+        method="filter_retention_class",
+        label="Retention class",
+    )
+
+    class Meta:
+        model = ArchivedDeletion
+        fields = ()
+
+    def search(self, queryset: QuerySet[Any], name: str, value: str) -> QuerySet[Any]:
+        if not value:
+            return queryset
+        return queryset.filter(
+            Q(object_repr__icontains=value)
+            | Q(object_id__icontains=value)
+            | Q(username__icontains=value)
+        )
+
+    def filter_retention_disposition(
+        self, queryset: QuerySet[Any], name: str, value: str
+    ) -> QuerySet[Any]:
+        if not value:
+            return queryset
+        return queryset.filter(retention_disposition=value)
+
+    def filter_retention_class(
+        self, queryset: QuerySet[Any], name: str, value: str
+    ) -> QuerySet[Any]:
+        if not value:
+            return queryset
+        return queryset.filter(retention_class=value)
+
+    def filter_legal_hold(self, queryset: QuerySet[Any], name: str, value: str) -> QuerySet[Any]:
+        if value == "true":
+            return queryset.filter(legal_hold=True)
+        if value == "false":
+            return queryset.filter(legal_hold=False)
+        return queryset
 
 
 class ArchiveCaptureFailureFilterSet(django_filters.FilterSet):
@@ -34,7 +85,7 @@ class ArchiveCaptureFailureFilterSet(django_filters.FilterSet):
         model = ArchiveCaptureFailure
         fields = ("object_type",)
 
-    def search(self, queryset, name, value):
+    def search(self, queryset: QuerySet[Any], name: str, value: str) -> QuerySet[Any]:
         if not value:
             return queryset
         return queryset.filter(
@@ -44,7 +95,9 @@ class ArchiveCaptureFailureFilterSet(django_filters.FilterSet):
             | Q(event_type__icontains=value)
         )
 
-    def filter_resolved(self, queryset, name, value):
+    def filter_resolved(
+        self, queryset: QuerySet[Any], name: str, value: bool | None
+    ) -> QuerySet[Any]:
         if value is True:
             return queryset.filter(resolved_at__isnull=False)
         if value is False:

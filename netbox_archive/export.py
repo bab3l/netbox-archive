@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from django.apps import apps
@@ -30,11 +33,20 @@ class ExportPackageResult:
     record_count: int
 
 
+@dataclass(frozen=True)
+class ExportZipResult:
+    data: bytes
+    filename: str
+    record_count: int
+    overall_package_hash: str
+
+
 def export_archived_deletions_package(
     *,
     output_dir: str | Path,
     days: int | None = None,
     now: datetime | None = None,
+    record_pks: list[int] | None = None,
 ) -> ExportPackageResult:
     current_time = now or timezone.now()
     target_dir = Path(output_dir)
@@ -57,13 +69,27 @@ def export_archived_deletions_package(
         capture_failure_queryset = capture_failure_queryset.filter(created_at__gte=window_start)
         legal_hold_queryset = legal_hold_queryset.filter(occurred_at__gte=window_start)
 
+    if record_pks is not None:
+        archived_queryset = archived_queryset.filter(pk__in=record_pks)
+        disposal_queryset = disposal_queryset.filter(archived_deletion_pk__in=record_pks)
+        capture_failure_queryset = capture_failure_queryset.none()
+        legal_hold_queryset = legal_hold_queryset.filter(archived_deletion_pk__in=record_pks)
+
+    filter_payload: dict[str, Any] = {"days": days}
+    if record_pks is not None:
+        filter_payload["record_pks"] = record_pks
+
     archived_records = [_serialize_archived_deletion(record) for record in archived_queryset]
     disposal_records = [_serialize_disposal(record) for record in disposal_queryset]
     capture_failure_records = [
         _serialize_capture_failure(record) for record in capture_failure_queryset
     ]
     legal_hold_records = [_serialize_legal_hold_action(record) for record in legal_hold_queryset]
-    report = build_archive_report(days=days, now=current_time)
+    report = build_archive_report(
+        days=days,
+        now=current_time,
+        archived_deletion_pks=record_pks,
+    )
 
     archived_json_path = target_dir / "archived_deletions.json"
     disposals_json_path = target_dir / "archived_deletions_disposals.json"
@@ -86,7 +112,7 @@ def export_archived_deletions_package(
     }
     overall_package_hash = _calculate_package_hash(
         generated_at=current_time,
-        filters={"days": days},
+        filters=filter_payload,
         file_hashes=file_hashes,
     )
 
@@ -101,7 +127,7 @@ def export_archived_deletions_package(
         "hash_algorithm": HASH_ALGORITHM,
         "tool_version": _get_tool_version(),
         "generated_at": current_time.isoformat(),
-        "filters": {"days": days},
+        "filters": filter_payload,
         "record_count": record_count,
         "files": {
             archived_json_path.name: {
@@ -155,6 +181,40 @@ def export_archived_deletions_package(
         overall_package_hash=overall_package_hash,
         record_count=record_count,
     )
+
+
+def export_archived_deletions_zip(
+    *,
+    days: int | None = None,
+    now: datetime | None = None,
+    record_pks: list[int] | None = None,
+) -> ExportZipResult:
+    current_time = now or timezone.now()
+    stamp = current_time.strftime("%Y%m%dT%H%M%SZ")
+    if record_pks is not None and len(record_pks) == 1:
+        base_name = f"netbox-archive-evidence-pk{record_pks[0]}"
+    else:
+        base_name = "netbox-archive-evidence"
+    filename = f"{base_name}-{stamp}.zip"
+    with TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        pkg = export_archived_deletions_package(
+            output_dir=tmp_path,
+            days=days,
+            now=current_time,
+            record_pks=record_pks,
+        )
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+            for path in sorted(tmp_path.iterdir(), key=lambda p: p.name):
+                if path.is_file():
+                    zf.write(path, path.name)
+        return ExportZipResult(
+            data=buffer.getvalue(),
+            filename=filename,
+            record_count=pkg.record_count,
+            overall_package_hash=pkg.overall_package_hash,
+        )
 
 
 def _serialize_archived_deletion(record: ArchivedDeletion) -> dict[str, Any]:

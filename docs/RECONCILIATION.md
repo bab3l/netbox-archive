@@ -88,6 +88,18 @@ The top-level JSON includes your usual counts plus an **`objectchange_reconcilia
 
 Use this for dashboards, tickets, or CI artifacts.
 
+### Persisted summary in NetBox (UI and API)
+
+By default, each successful **`reconcile_archived_deletions`** run **stores** the same summary structure the command uses for JSON output in an append-only table (**`ArchiveReconciliationRun`**). That lets operators review the **latest** scheduled or CI run **inside NetBox** without hunting for captured stdout alone.
+
+| Surface | Details |
+|---------|--------|
+| **Management command** | Persist is **on** by default. Pass **`--no-persist`** when you only want ephemeral output (adhoc checks, or avoiding extra rows). |
+| **Plugin UI** | **Plugins → NetBox Archive → Reconciliation summary** — `/plugins/netbox-archive/reconciliation/`. Shows key counts, ObjectChange subsection when present, and full JSON. Empty state explains that no run has been persisted yet. |
+| **REST API** | **`GET /api/plugins/netbox_archive/reconciliation-summary/`** — returns **`{ "run_at", "summary" }`** for the latest row (same `summary` shape as CLI JSON). **`404`** if nothing has ever been persisted. Requires **`netbox_archive.view_archiveddeletion`**. |
+
+**Note:** Failure exits from **`--fail-on-unresolved`** / **`--fail-on-missing-archive`** / **`--fail-on-orphan-archive`** still happen **after** the summary is written, so the stored row reflects the run that failed the gate.
+
 ### Failing the job on problems
 
 | Flag | When to use |
@@ -120,5 +132,5 @@ See [README.md](../README.md) for the full command list.
 
 ## Getting help
 
-- Implementation details: `netbox_archive/reconciliation.py` and `netbox_archive/management/commands/reconcile_archived_deletions.py`.
+- Implementation details: `netbox_archive/reconciliation.py`, `netbox_archive/management/commands/reconcile_archived_deletions.py`, model **`ArchiveReconciliationRun`** (migration **`0011`**), API **`ReconciliationRunSummaryAPIView`**, UI **`ReconciliationSummaryView`**.
 - Product context: [compliance-implementation-plan.md](./compliance-implementation-plan.md), [PROJECT_PLAN.md](./PROJECT_PLAN.md).

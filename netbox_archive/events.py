@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from core.events import OBJECT_DELETED
@@ -138,7 +138,7 @@ def _record_capture_failure(
             occurrences=existing_failure.occurrences + 1,
         )
         existing_failure.refresh_from_db()
-        return existing_failure
+        return cast(ArchiveCaptureFailure, existing_failure)
 
     return ArchiveCaptureFailure.objects.create(
         event_type=str(event.get("event_type") or ""),

@@ -145,11 +145,9 @@ class ArchivedDeletion(NetBoxModel):
         permissions = (
             ("verify_archiveddeletion", "Can verify archived deletion integrity"),
             ("export_archiveddeletion", "Can export archived deletion evidence"),
-            ("manage_archiveddeletion_legal_hold", "Can manage archived deletion legal holds"),
-            (
-                "approve_archiveddeletion_disposal",
-                "Can approve archived deletion disposal",
-            ),
+            # Codenames must be <action>_archiveddeletion so NetBox resolve_permission / ObjectPermission work.
+            ("manage_legal_hold_archiveddeletion", "Can manage archived deletion legal holds"),
+            ("approve_disposal_archiveddeletion", "Can approve archived deletion disposal"),
         )
         indexes = (
             models.Index(fields=("object_type", "object_id")),
@@ -372,3 +370,23 @@ class ArchiveObservedEvent(models.Model):
     def __str__(self) -> str:
         object_identity = self.object_id or "unknown-object"
         return f"{self.event_type} {self.object_type_label} {object_identity}".strip()
+
+
+class ArchiveReconciliationRun(models.Model):
+    """
+    Append-only record of a ``reconcile_archived_deletions`` run (summary JSON as emitted by the command).
+
+    Operators and automation can read the latest row via the REST API or plugin UI instead of relying only
+    on captured CLI stdout in CI.
+    """
+
+    run_at = models.DateTimeField(default=timezone.now, db_index=True)
+    summary = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("-run_at", "-pk")
+        verbose_name = "archive reconciliation run"
+        verbose_name_plural = "archive reconciliation runs"
+
+    def __str__(self) -> str:
+        return f"reconciliation run at {self.run_at.isoformat()}"

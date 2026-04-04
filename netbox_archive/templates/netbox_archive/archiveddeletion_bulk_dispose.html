@@ -1,0 +1,38 @@
+{% extends 'generic/_base.html' %}
+{% load form_helpers %}
+{% load render_table from django_tables2 %}
+{% load i18n %}
+{% block title %}
+    {% trans "Bulk disposal" %}
+{% endblock %}
+{% block content %}
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="return_url" value="{{ return_url }}" />
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>{% trans "Dispose selected (pending disposal)" %}</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    {% trans "Only rows in pending-disposal state and not on legal hold are destroyed. Approver and operator must differ." %}
+                </p>
+                {% render_field form.approved_by %}
+                {% render_field form.disposed_by %}
+                {% render_field form.reason %}
+                {% render_field form.dry_run %}
+            </div>
+        </div>
+        <div class="btn-list mb-3">
+            <button type="submit" name="_apply" class="btn btn-danger">{% trans "Apply" %}</button>
+            <a href="{{ return_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+        </div>
+    </form>
+    <div class="card">
+        <div class="card-header">
+            <strong>{% trans "Selected records" %}</strong>
+        </div>
+        <div class="card-body">{% render_table table 'inc/table.html' %}</div>
+    </div>
+{% endblock %}

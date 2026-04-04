@@ -28,12 +28,14 @@ class Command(BaseCommand):
             dry_run=options.get("dry_run", False),
         )
 
-        if result.retention_days is None:
-            self.stdout.write("Skipping: No retention period specified for archived deletions.")
-            return
-
-        self.stdout.write(f"Retention period: {result.retention_days} day(s)")
-        self.stdout.write(f"Cut-off time: {result.cutoff}")
+        if result.uses_per_record_retention_until:
+            self.stdout.write(
+                "Mode: per-record retention_until only (global retention_days unset in PLUGINS_CONFIG). "
+                "Rows without retention_until are not pruned by age."
+            )
+        else:
+            self.stdout.write(f"Retention period: {result.retention_days} day(s)")
+            self.stdout.write(f"Cut-off time: {result.cutoff}")
         if result.held_records:
             self.stdout.write(f"Legal hold records skipped: {result.held_records}")
         if result.pending_records:

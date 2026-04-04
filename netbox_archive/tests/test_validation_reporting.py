@@ -6,6 +6,7 @@ from io import StringIO
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command, CommandError
+from django.test import override_settings
 from django.utils import timezone
 
 from dcim.models import Site
@@ -13,6 +14,7 @@ from netbox_archive.models import ArchiveCaptureFailure
 from netbox_archive.models import ArchivedDeletion
 from netbox_archive.models import ArchivedDeletionDisposal
 from netbox_archive.verification import build_archive_report
+from netbox_archive.verification import verify_archive_health
 from utilities.testing import APITestCase
 
 
@@ -131,6 +133,108 @@ class ArchiveValidationReportingTest(APITestCase):
             ArchivedDeletion.IntegrityStatus.VERIFIED,
         )
         self.assertIn("Expired archived deletion is still active", stdout.getvalue())
+
+    def test_verify_without_strict_provenance_allows_unavailable_sentinels(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="loose-provenance-site",
+            object_repr="Loose Provenance Site",
+            username="tester",
+            data={"name": "Loose Provenance Site"},
+            snapshots={"prechange": {"name": "Loose Provenance Site"}},
+            journal_entries=[],
+        )
+        stdout = StringIO()
+        call_command("verify_archived_deletions", stdout=stdout)
+        self.assertNotIn("Strict provenance check", stdout.getvalue())
+
+    def test_verify_strict_provenance_flags_unavailable_sentinels(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="strict-provenance-site",
+            object_repr="Strict Provenance Site",
+            username="tester",
+            data={"name": "Strict Provenance Site"},
+            snapshots={"prechange": {"name": "Strict Provenance Site"}},
+            journal_entries=[],
+        )
+        stdout = StringIO()
+        with self.assertRaises(CommandError):
+            call_command("verify_archived_deletions", "--strict-provenance", stdout=stdout)
+        self.assertIn("Strict provenance check", stdout.getvalue())
+        self.assertIn("actor_display_name", stdout.getvalue())
+
+    def test_verify_strict_provenance_passes_when_provenance_populated(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="full-provenance-site",
+            object_repr="Full Provenance Site",
+            username="auditor",
+            actor_display_name="Auditor User",
+            request_path="/api/dcim/sites/1/",
+            request_method="DELETE",
+            source_ip="198.51.100.10",
+            event_occurred_at=timezone.now(),
+            event_occurred_at_status=ArchivedDeletion.ProvenanceAvailability.PRESENT,
+            change_reference="CHG-100",
+            data={"name": "Full Provenance Site"},
+            snapshots={"prechange": {"name": "Full Provenance Site"}},
+            journal_entries=[],
+        )
+        stdout = StringIO()
+        call_command("verify_archived_deletions", "--strict-provenance", stdout=stdout)
+        self.assertNotIn("Strict provenance check", stdout.getvalue())
+
+    @override_settings(
+        PLUGINS_CONFIG={"netbox_archive": {"strict_provenance_verification": True}},
+    )
+    def test_verify_no_strict_provenance_overrides_config(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="config-strict-off-site",
+            object_repr="Config Strict Off Site",
+            username="tester",
+            data={"name": "Config Strict Off Site"},
+            snapshots={"prechange": {"name": "Config Strict Off Site"}},
+            journal_entries=[],
+        )
+        stdout = StringIO()
+        call_command("verify_archived_deletions", "--no-strict-provenance", stdout=stdout)
+        self.assertNotIn("Strict provenance check", stdout.getvalue())
+
+    @override_settings(
+        PLUGINS_CONFIG={"netbox_archive": {"strict_provenance_verification": True}},
+    )
+    def test_verify_archive_health_uses_config_strict_by_default(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="health-strict-site",
+            object_repr="Health Strict Site",
+            username="tester",
+            data={"name": "Health Strict Site"},
+            snapshots={"prechange": {"name": "Health Strict Site"}},
+            journal_entries=[],
+        )
+        summary = verify_archive_health()
+        codes = {f.code for f in summary.findings}
+        self.assertIn("provenance_unavailable", codes)
+
+    def test_verify_archive_health_strict_false_overrides_true_config(self):
+        ArchivedDeletion.objects.create(
+            object_type=self.site_type,
+            object_id="health-override-site",
+            object_repr="Health Override Site",
+            username="tester",
+            data={"name": "Health Override Site"},
+            snapshots={"prechange": {"name": "Health Override Site"}},
+            journal_entries=[],
+        )
+        with override_settings(
+            PLUGINS_CONFIG={"netbox_archive": {"strict_provenance_verification": True}},
+        ):
+            summary = verify_archive_health(strict_provenance=False)
+        codes = {f.code for f in summary.findings}
+        self.assertNotIn("provenance_unavailable", codes)
 
     def test_report_archived_deletions_command_outputs_json_summary(self):
         archived_deletion = ArchivedDeletion.objects.create(

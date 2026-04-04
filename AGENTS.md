@@ -53,8 +53,8 @@ If you add `pytest-django` and NetBox settings locally, `pytest netbox_archive/t
 - `docs/PROJECT_PLAN.md` — goals, boundaries, test split, hook strategy
 - `docs/ROADMAP.md` — NetBox version ladder and harness performance track
 - `docs/compliance-implementation-plan.md` — phased compliance features and status
-- `docs/OPERATIONS.md` — operator guide: verify, export, disposal, capture failure log (UI/API), prune, legal hold
-- `docs/RECONCILIATION.md` — operator guide for `reconcile_archived_deletions` and `--objectchange`
+- `docs/OPERATIONS.md` — operator guide: verify, export, disposal, capture failure log (UI/API), reconciliation summary (UI/API), prune, legal hold
+- `docs/RECONCILIATION.md` — operator guide for `reconcile_archived_deletions`, `--objectchange`, persisted summary (`ArchiveReconciliationRun`, `--no-persist`)
 - `docs/IMPLEMENTATION_GAPS.md` — current implementation snapshot and **ranked next targets**
 - `docs/MULTI_ROOT_WORKSPACE.md` — opening plugin + harness in one VS Code / Cursor window
 

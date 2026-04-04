@@ -1,0 +1,179 @@
+{% extends 'base/layout.html' %}
+{% load i18n %}
+{% block content %}
+    {% if not reconciliation_payload %}
+        <div class="alert alert-info" role="alert">
+            {% trans "No reconciliation summary is stored yet. Run" %}
+            <code>manage.py reconcile_archived_deletions</code>
+            {% trans "from automation or a shell (omit" %}
+            <code>--no-persist</code>
+            {% trans ") to record the latest JSON summary here and in the REST API." %}
+        </div>
+    {% else %}
+        <p class="text-muted mb-4">
+            {% trans "Last persisted run" %}:
+            <strong>{{ reconciliation_payload.run_at }}</strong>
+            ({% trans "server time when the command stored this row" %})
+        </p>
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{% trans "Archived deletions (window)" %}</h5>
+                        <p class="display-6 mb-0">{{ summary.archived_deletion_count }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{% trans "Capture failures (window)" %}</h5>
+                        <p class="display-6 mb-0">{{ summary.capture_failure_count }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{% trans "Unresolved failures" %}</h5>
+                        <p class="display-6 mb-0">{{ summary.unresolved_capture_failure_count }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{% trans "Days window" %}</h5>
+                        <p class="display-6 mb-0">
+                            {% if summary.days == None %}
+                                {% trans "all" %}
+                            {% else %}
+                                {{ summary.days }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% if objectchange_reconciliation %}
+            <div class="card mb-4">
+                <div class="card-header">{% trans "ObjectChange reconciliation" %}</div>
+                <div class="card-body">
+                    <ul class="mb-4">
+                        <li>
+                            {% trans "Changelog delete rows" %}:
+                            {{ objectchange_reconciliation.changelog_delete_count }}
+                        </li>
+                        <li>
+                            {% trans "Archive rows in window" %}:
+                            {{ objectchange_reconciliation.archive_count }}
+                        </li>
+                        <li>
+                            {% trans "Matched by request_id" %}:
+                            {{ objectchange_reconciliation.matched_by_request_id }}
+                        </li>
+                        <li>
+                            {% trans "Matched by time proximity" %}:
+                            {{ objectchange_reconciliation.matched_by_time_proximity }}
+                        </li>
+                        <li>
+                            {% trans "Missing archive for changelog delete" %}:
+                            {{ objectchange_reconciliation.missing_archive_for_changelog_count }}
+                        </li>
+                        <li>
+                            {% trans "Duplicate archive keys" %}:
+                            {{ objectchange_reconciliation.duplicate_archive_key_count }}
+                        </li>
+                        <li>
+                            {% trans "Archive without changelog delete" %}:
+                            {{ objectchange_reconciliation.archives_without_changelog_delete_count }}
+                        </li>
+                    </ul>
+                    {% if objectchange_reconciliation.missing_archive_for_changelog_sample %}
+                        <h6 class="text-muted">{% trans "Sample: changelog deletes without archive" %}</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>{% trans "ObjectChange ID" %}</th>
+                                        <th>{% trans "Time" %}</th>
+                                        <th>{% trans "Content type ID" %}</th>
+                                        <th>{% trans "Object ID" %}</th>
+                                        <th>{% trans "Repr" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in objectchange_reconciliation.missing_archive_for_changelog_sample %}
+                                        <tr>
+                                            <td>{{ row.objectchange_id }}</td>
+                                            <td>{{ row.time }}</td>
+                                            <td>{{ row.changed_object_type_id }}</td>
+                                            <td>{{ row.changed_object_id }}</td>
+                                            <td>{{ row.object_repr }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                    {% if objectchange_reconciliation.duplicate_archive_keys %}
+                        <h6 class="text-muted">{% trans "Sample: duplicate archive keys" %}</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>{% trans "Content type ID" %}</th>
+                                        <th>{% trans "Object ID" %}</th>
+                                        <th>{% trans "Count" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in objectchange_reconciliation.duplicate_archive_keys %}
+                                        <tr>
+                                            <td>{{ row.object_type_id }}</td>
+                                            <td>{{ row.object_id }}</td>
+                                            <td>{{ row.count }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                    {% if objectchange_reconciliation.archives_without_changelog_delete_sample %}
+                        <h6 class="text-muted">{% trans "Sample: archives without changelog delete" %}</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>{% trans "Archive PK" %}</th>
+                                        <th>{% trans "Captured at" %}</th>
+                                        <th>{% trans "Content type ID" %}</th>
+                                        <th>{% trans "Object ID" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in objectchange_reconciliation.archives_without_changelog_delete_sample %}
+                                        <tr>
+                                            <td>
+                                                <a href="{% url 'plugins:netbox_archive:archiveddeletion' pk=row.archived_deletion_id %}">{{ row.archived_deletion_id }}</a>
+                                            </td>
+                                            <td>{{ row.captured_at }}</td>
+                                            <td>{{ row.object_type_id }}</td>
+                                            <td>{{ row.object_id }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+        <div class="card">
+            <div class="card-header">{% trans "Full summary (JSON)" %}</div>
+            <div class="card-body">
+                <pre class="mb-0" style="max-height: 28rem; overflow: auto;"><code>{{ summary_json }}</code></pre>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
