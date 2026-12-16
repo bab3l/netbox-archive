@@ -1,0 +1,41 @@
+# Gitleaks configuration: gitleaks' default rules plus rules for Xurrent
+# (formerly 4me) API tokens, which GitHub secret scanning does not detect.
+# Read automatically by gitleaks CLI, gitleaks-action and the pre-commit hook.
+# To ignore a reviewed false positive, add its fingerprint to .gitleaksignore.
+
+title = "gitleaks config (default rules + Xurrent)"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "xurrent-api-token"
+description = "Xurrent / 4me API token assigned to a Xurrent-named variable or setting"
+regex = '''(?i)(?:xurrent|4me)[\w.\-]{0,40}?(?:token|key|secret|bearer|auth)[\w]{0,10}["']?\s*(?:=|:=|:|=>|,)\s*["']?([A-Za-z0-9]{64,})'''
+keywords = ["xurrent", "4me"]
+entropy = 3.5
+
+[[rules]]
+id = "xurrent-bearer-token"
+description = "Xurrent / 4me style 112-character API token used as a bearer token"
+regex = '''(?i)bearer\s+([A-Za-z0-9]{112})\b'''
+keywords = ["bearer"]
+entropy = 4.0
+
+[[rules]]
+id = "xurrent-token-standalone"
+description = "Standalone 112-character alphanumeric token (format of Xurrent / 4me API tokens)"
+regex = '''(?:^|[^A-Za-z0-9+/=_\-])([A-Za-z0-9]{112})(?:[^A-Za-z0-9+/=_\-]|$)'''
+entropy = 4.5
+
+# Reviewed false positives. [allowlist] (not [[allowlists]]) keeps this file
+# readable by gitleaks versions older than 8.25.
+[allowlist]
+description = "Reviewed false positives"
+paths = [
+  '''(^|/)\.secrets\.baseline$''',  # detect-secrets baseline (hashes only)
+]
+regexes = [
+  '''^0123456789abcdef0123456789abcdef01234567$''',  # NetBox's documented dev token
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',  # RFC 6455 sample WebSocket key
+]
