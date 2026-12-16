@@ -3,7 +3,7 @@ detect-secrets==1.5.0
 Django==5.2.12
 django-stubs==5.2.9
 django-tables2==2.8.0
-djangorestframework==3.16.1
+djangorestframework==3.18.2
 djangorestframework-stubs==3.16.8
 djlint==1.36.4
 mypy==1.19.1
